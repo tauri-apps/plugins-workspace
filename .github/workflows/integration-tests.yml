@@ -43,7 +43,8 @@ permissions:
   contents: read
 
 env:
-  CARGO_PROFILE_DEV_DEBUG: 0 # no debuginfo: faster builds and a much smaller target dir to cache
+  # DEBUG: line tables so the v1 app's crash dump symbolizes
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
 
 jobs:
   # A `Cargo.lock` change only runs the tests when it touches the updater's dependency tree; see
@@ -74,7 +75,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [ubuntu-22.04, macos-latest, windows-latest]
+        platform: [windows-latest] # DEBUG
 
     steps:
       - uses: actions/checkout@v7
@@ -130,6 +131,17 @@ jobs:
           sudo security authorizationdb write system.privilege.admin allow
           echo "TAURI_UPDATER_ADMIN_PROMPT_TEST=1" >> "$GITHUB_ENV"
 
+      # DEBUG: full crash dumps of the v1 app that dies with 0xC0000005 in updater-migration
+      - name: enable crash dumps
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $k = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\app-updater-v1.exe'
+          New-Item -Force $k | Out-Null
+          New-ItemProperty -Force $k -Name DumpFolder -Value "$env:RUNNER_TEMP\crash-dumps" -PropertyType ExpandString | Out-Null
+          New-ItemProperty -Force $k -Name DumpType -Value 2 -PropertyType DWord | Out-Null
+          New-ItemProperty -Force $k -Name DumpCount -Value 5 -PropertyType DWord | Out-Null
+
       - name: run integration tests
         env:
           # The tests bundle the app with `cargo tauri build` over and over, changing nothing but
@@ -140,3 +152,28 @@ jobs:
         # The single-instance D-Bus test is also ignored by default, but needs a session bus and
         # runs in test-rust.yml instead.
         run: cargo test --workspace --exclude tauri-plugin-single-instance --test '*' -- --ignored
+
+      # DEBUG
+      - name: crash events
+        if: failure() && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Id = 1000, 1001, 1026 } -MaxEvents 20 -ErrorAction SilentlyContinue |
+            Format-List TimeCreated, Id, ProviderName, Message
+          Get-ChildItem -Recurse "$env:RUNNER_TEMP\crash-dumps" -ErrorAction SilentlyContinue
+          Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -ErrorAction SilentlyContinue | Select-Object pv
+          [System.Environment]::OSVersion.Version
+          whoami /groups | Select-String 'Mandatory Label'
+
+      # DEBUG
+      - name: upload crash dumps
+        if: failure() && runner.os == 'Windows'
+        uses: actions/upload-artifact@v7
+        with:
+          name: updater-migration-crash
+          if-no-files-found: warn
+          retention-days: 7
+          path: |
+            ${{ runner.temp }}/crash-dumps
+            plugins/updater/tests/updater-migration/v1-app/target/debug/app-updater-v1.exe
+            plugins/updater/tests/updater-migration/v1-app/target/debug/app_updater_v1.pdb
