@@ -131,19 +131,12 @@ jobs:
           echo "TAURI_UPDATER_ADMIN_PROMPT_TEST=1" >> "$GITHUB_ENV"
 
       - name: run integration tests
-        shell: bash
         env:
           # The tests bundle the app with `cargo tauri build` over and over, changing nothing but
           # its version, and the workspace release profile (fat LTO, a single codegen unit) spends
           # about a minute linking each of those builds. None of it matters to the updater.
           CARGO_PROFILE_RELEASE_LTO: 'false'
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
-          # Embed the Common Controls v6 manifest when linking for Windows MSVC.
-          TEST_CARGO_CONFIG: |-
-            target.'cfg(target_env = "msvc")'.rustflags = [
-              "-Clink-arg=/MANIFEST:EMBED",
-              "-Clink-arg=/MANIFESTDEPENDENCY:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'",
-            ]
         # The single-instance D-Bus test is also ignored by default, but needs a session bus and
         # runs in test-rust.yml instead.
-        run: cargo test --config "$TEST_CARGO_CONFIG" --workspace --exclude tauri-plugin-single-instance --test '*' -- --ignored
+        run: cargo test --workspace --exclude tauri-plugin-single-instance --test '*' -- --ignored
