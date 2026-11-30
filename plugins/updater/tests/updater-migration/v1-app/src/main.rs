@@ -4,6 +4,37 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+// tauri v1 links the import libraries of windows 0.37/0.39, which map
+// WaitOnAddress and WakeByAddress* to vertdll.dll (the VBS enclave runtime).
+// link.exe binds std's calls to them to the first import library that defines
+// them, so the app called vertdll's versions, which crash outside an enclave on
+// current Windows builds. Referencing them from the app itself, with
+// synchronization.lib linked before the dependencies' libraries, binds them to
+// api-ms-win-core-synch-l1-2-0.dll instead.
+#[cfg(windows)]
+mod synch_imports {
+    use std::ffi::c_void;
+
+    #[link(name = "synchronization")]
+    extern "system" {
+        fn WaitOnAddress(
+            address: *const c_void,
+            compare_address: *const c_void,
+            address_size: usize,
+            milliseconds: u32,
+        ) -> i32;
+        fn WakeByAddressSingle(address: *const c_void);
+        fn WakeByAddressAll(address: *const c_void);
+    }
+
+    #[used]
+    static IMPORTS: (
+        unsafe extern "system" fn(*const c_void, *const c_void, usize, u32) -> i32,
+        unsafe extern "system" fn(*const c_void),
+        unsafe extern "system" fn(*const c_void),
+    ) = (WaitOnAddress, WakeByAddressSingle, WakeByAddressAll);
+}
+
 fn main() {
     let mut context = tauri::generate_context!();
     if std::env::var("TARGET").unwrap_or_default() == "nsis" {
