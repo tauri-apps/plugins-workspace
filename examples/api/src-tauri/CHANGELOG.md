@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.59]
+
+### Dependencies
+
+- Upgraded to `fs@2.8.0`
+- Upgraded to `dialog@2.9.0`
+- Upgraded to `http@2.9.1`
+
 ## [2.0.58]
 
 ### Dependencies

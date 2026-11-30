@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.7.0]
+
+- [`63ebcfaf`](https://github.com/tauri-apps/plugins-workspace/commit/63ebcfaf396da4a96885e795405fe40952c6bb40) ([#3823](https://github.com/tauri-apps/plugins-workspace/pull/3823) by [@Legend-Master](https://github.com/tauri-apps/plugins-workspace/../../Legend-Master)) Update MSRV to 1.94.
+- [`63ebcfaf`](https://github.com/tauri-apps/plugins-workspace/commit/63ebcfaf396da4a96885e795405fe40952c6bb40) ([#3823](https://github.com/tauri-apps/plugins-workspace/pull/3823) by [@Legend-Master](https://github.com/tauri-apps/plugins-workspace/../../Legend-Master)) **Breaking Change:** Updated `sqlx` to 0.9, which brings in a SQLite release fixing CVE-2026-119375 (RUSTSEC-2026-0459).
+- [`63ebcfaf`](https://github.com/tauri-apps/plugins-workspace/commit/63ebcfaf396da4a96885e795405fe40952c6bb40) ([#3823](https://github.com/tauri-apps/plugins-workspace/pull/3823) by [@Legend-Master](https://github.com/tauri-apps/plugins-workspace/../../Legend-Master)) Update dependency `tauri` to 2.13.
+
 ## [2.6.0]
 
 - [`c91a9e6a`](https://github.com/tauri-apps/plugins-workspace/commit/c91a9e6af5e51d75d03ae289eb69534ef22fb923) ([#3702](https://github.com/tauri-apps/plugins-workspace/pull/3702) by [@karan5028ji](https://github.com/tauri-apps/plugins-workspace/../../karan5028ji)) Add `autoCreate` option to `Database.load` to control automatic database creation.

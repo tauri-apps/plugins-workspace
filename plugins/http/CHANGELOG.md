@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.9.1]
+
+### Dependencies
+
+- Upgraded to `fs-js@2.8.0`
+
 ## [2.9.0]
 
 - [`b11126ea`](https://github.com/tauri-apps/plugins-workspace/commit/b11126eae6dad431ce9e84d1c471bfca2e53bdf8) ([#3756](https://github.com/tauri-apps/plugins-workspace/pull/3756) by [@Lorkydey](https://github.com/tauri-apps/plugins-workspace/../../Lorkydey)) Release native HTTP response resources for responses with no body, such as `204 No Content`, even when the response is never read.

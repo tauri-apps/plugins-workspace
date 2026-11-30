@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.8.0]
+
+- [`63ebcfaf`](https://github.com/tauri-apps/plugins-workspace/commit/63ebcfaf396da4a96885e795405fe40952c6bb40) ([#3823](https://github.com/tauri-apps/plugins-workspace/pull/3823) by [@Legend-Master](https://github.com/tauri-apps/plugins-workspace/../../Legend-Master)) Update MSRV to 1.94.
+- [`63ebcfaf`](https://github.com/tauri-apps/plugins-workspace/commit/63ebcfaf396da4a96885e795405fe40952c6bb40) ([#3823](https://github.com/tauri-apps/plugins-workspace/pull/3823) by [@Legend-Master](https://github.com/tauri-apps/plugins-workspace/../../Legend-Master)) Updated `notify` to v9 and `notify-debouncer-full` to v8. Note that files created and removed within a debounce window now produce a `Remove` event.
+- [`63ebcfaf`](https://github.com/tauri-apps/plugins-workspace/commit/63ebcfaf396da4a96885e795405fe40952c6bb40) ([#3823](https://github.com/tauri-apps/plugins-workspace/pull/3823) by [@Legend-Master](https://github.com/tauri-apps/plugins-workspace/../../Legend-Master)) Update dependency `tauri` to 2.13.
+
 ## [2.7.1]
 
 - [`3b19ca09`](https://github.com/tauri-apps/plugins-workspace/commit/3b19ca096ca2ad85a1c5d4256d743230c05d1519) ([#3632](https://github.com/tauri-apps/plugins-workspace/pull/3632) by [@lucasfernog](https://github.com/tauri-apps/plugins-workspace/../../lucasfernog)) Fixed relative paths whose first component contains a colon, such as `notes:2024.txt`, being parsed as URLs and rejected with "URL is not a valid path". Only strings with a hierarchical URL form (`scheme://...` or `scheme:/...`) are treated as URLs now.
