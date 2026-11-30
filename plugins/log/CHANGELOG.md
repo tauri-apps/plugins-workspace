@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.11.0]
+
+- [`a8370474`](https://github.com/tauri-apps/plugins-workspace/commit/a83704743caaae92ec537d8f2ef667a518b137be) ([#3815](https://github.com/tauri-apps/plugins-workspace/pull/3815) by [@lucasfernog](https://github.com/tauri-apps/plugins-workspace/../../lucasfernog)) Update MSRV to 1.94.
+- [`3dc122ca`](https://github.com/tauri-apps/plugins-workspace/commit/3dc122ca0e9c5f69c06abfb30d4c98b46292bd1f) ([#3820](https://github.com/tauri-apps/plugins-workspace/pull/3820) by [@renovate](https://github.com/tauri-apps/plugins-workspace/../../renovate)) Update dependency `tauri` to 2.13.
+
 ## [2.10.2]
 
 - [`92e47a1c`](https://github.com/tauri-apps/plugins-workspace/commit/92e47a1c08660d58dbfde55f51fd18d9d23ab0d7) ([#3718](https://github.com/tauri-apps/plugins-workspace/pull/3718) by [@h55n](https://github.com/tauri-apps/plugins-workspace/../../h55n)) Fixed `RotationStrategy::KeepSome` never deleting `.log.bak` files created by same-second rotations, so the log directory could grow past the configured cap. Same-second rotations now pick a unique `<name>_<date>_<n>.log` name instead of overwriting the existing `.log.bak`, and the cleanup counts legacy `.log.bak` files against the keep cap.
