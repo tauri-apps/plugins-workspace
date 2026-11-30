@@ -1,10 +1,5 @@
 # Changelog
 
-## [2.6.0]
-
-- [`a8370474`](https://github.com/tauri-apps/plugins-workspace/commit/a83704743caaae92ec537d8f2ef667a518b137be) ([#3815](https://github.com/tauri-apps/plugins-workspace/pull/3815) by [@lucasfernog](https://github.com/tauri-apps/plugins-workspace/../../lucasfernog)) Update MSRV to 1.94.
-- [`3dc122ca`](https://github.com/tauri-apps/plugins-workspace/commit/3dc122ca0e9c5f69c06abfb30d4c98b46292bd1f) ([#3820](https://github.com/tauri-apps/plugins-workspace/pull/3820) by [@renovate](https://github.com/tauri-apps/plugins-workspace/../../renovate)) Update dependency `tauri` to 2.13.
-
 ## [2.5.0]
 
 - [`36d8e409`](https://github.com/tauri-apps/plugins-workspace/commit/36d8e4098e0cbcb9005405249c0d55e26f8ed89c) ([#3377](https://github.com/tauri-apps/plugins-workspace/pull/3377) by [@cfpwastaken](https://github.com/tauri-apps/plugins-workspace/../../cfpwastaken)) On Android, `getCurrentPosition` now honors the `timeout` option and rejects when no position is found in time. A `timeout` of `0` means no timeout.

@@ -1,10 +1,5 @@
 # Changelog
 
-## [2.8.0]
-
-- [`a8370474`](https://github.com/tauri-apps/plugins-workspace/commit/a83704743caaae92ec537d8f2ef667a518b137be) ([#3815](https://github.com/tauri-apps/plugins-workspace/pull/3815) by [@lucasfernog](https://github.com/tauri-apps/plugins-workspace/../../lucasfernog)) Update MSRV to 1.94.
-- [`3dc122ca`](https://github.com/tauri-apps/plugins-workspace/commit/3dc122ca0e9c5f69c06abfb30d4c98b46292bd1f) ([#3820](https://github.com/tauri-apps/plugins-workspace/pull/3820) by [@renovate](https://github.com/tauri-apps/plugins-workspace/../../renovate)) Update dependency `tauri` to 2.13.
-
 ## [2.7.0]
 
 - [`2fd4bedc`](https://github.com/tauri-apps/plugins-workspace/commit/2fd4bedc8b9a57afbf6af5fd2be315adeeb857d7) ([#3546](https://github.com/tauri-apps/plugins-workspace/pull/3546)) Updated dependency `auto-launch` to 0.6
