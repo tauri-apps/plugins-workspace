@@ -6981,7 +6981,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-http"
-version = "2.9.1"
+version = "2.10.0"
 dependencies = [
  "bytes",
  "cookie_store",
@@ -7105,7 +7105,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-persisted-scope"
-version = "2.4.4"
+version = "2.5.0"
 dependencies = [
  "aho-corasick",
  "bincode",

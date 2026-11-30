@@ -29,7 +29,7 @@ tauri-plugin-dialog = { path = "../../../plugins/dialog", version = "2.9.0" }
 tauri-plugin-http = { path = "../../../plugins/http", features = [
   "multipart",
   "cookies",
-], version = "2.9.1" }
+], version = "2.10.0" }
 tauri-plugin-notification = { path = "../../../plugins/notification", version = "2.8.1" }
 tauri-plugin-os = { path = "../../../plugins/os", version = "2.4.0" }
 tauri-plugin-process = { path = "../../../plugins/process", version = "2.4.0" }

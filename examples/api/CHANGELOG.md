@@ -6,7 +6,7 @@
 
 - Upgraded to `fs-js@2.8.0`
 - Upgraded to `dialog-js@2.9.0`
-- Upgraded to `http-js@2.9.1`
+- Upgraded to `http-js@2.10.0`
 
 ## [2.0.54]
 

@@ -1,6 +1,9 @@
 # Changelog
 
-## [2.9.1]
+## [2.10.0]
+
+- [`63ebcfaf`](https://github.com/tauri-apps/plugins-workspace/commit/63ebcfaf396da4a96885e795405fe40952c6bb40) ([#3823](https://github.com/tauri-apps/plugins-workspace/pull/3823) by [@Legend-Master](https://github.com/tauri-apps/plugins-workspace/../../Legend-Master)) Update MSRV to 1.94.
+- [`63ebcfaf`](https://github.com/tauri-apps/plugins-workspace/commit/63ebcfaf396da4a96885e795405fe40952c6bb40) ([#3823](https://github.com/tauri-apps/plugins-workspace/pull/3823) by [@Legend-Master](https://github.com/tauri-apps/plugins-workspace/../../Legend-Master)) Update dependency `tauri` to 2.13.
 
 ### Dependencies
 

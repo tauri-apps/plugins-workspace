@@ -6,7 +6,7 @@
 
 - Upgraded to `fs@2.8.0`
 - Upgraded to `dialog@2.9.0`
-- Upgraded to `http@2.9.1`
+- Upgraded to `http@2.10.0`
 
 ## [2.0.58]
 
