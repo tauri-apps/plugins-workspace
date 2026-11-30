@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.5.0]
+
+- [`0472f4aa`](https://github.com/tauri-apps/plugins-workspace/commit/0472f4aa0eef8640a90073a212413cc7940d922e) ([#3719](https://github.com/tauri-apps/plugins-workspace/pull/3719) by [@renovate](https://github.com/tauri-apps/plugins-workspace/../../renovate)) Updated dependency `global-hotkey` to 0.10.
+- [`a8370474`](https://github.com/tauri-apps/plugins-workspace/commit/a83704743caaae92ec537d8f2ef667a518b137be) ([#3815](https://github.com/tauri-apps/plugins-workspace/pull/3815) by [@lucasfernog](https://github.com/tauri-apps/plugins-workspace/../../lucasfernog)) Update MSRV to 1.94.
+- [`3dc122ca`](https://github.com/tauri-apps/plugins-workspace/commit/3dc122ca0e9c5f69c06abfb30d4c98b46292bd1f) ([#3820](https://github.com/tauri-apps/plugins-workspace/pull/3820) by [@renovate](https://github.com/tauri-apps/plugins-workspace/../../renovate)) Update dependency `tauri` to 2.13.
+
 ## [2.4.1]
 
 - [`fc18d055`](https://github.com/tauri-apps/plugins-workspace/commit/fc18d0551354c109b7d1fcbe57550649d693daaa) ([#3683](https://github.com/tauri-apps/plugins-workspace/pull/3683)) Release the shortcuts lock before running shortcut handlers, so a handler that calls back into the plugin, or pumps messages that dispatch another shortcut event, no longer deadlocks the app.
