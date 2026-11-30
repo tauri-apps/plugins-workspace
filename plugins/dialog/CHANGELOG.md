@@ -2,9 +2,9 @@
 
 ## [2.9.0]
 
-- [`63ebcfaf`](https://github.com/tauri-apps/plugins-workspace/commit/63ebcfaf396da4a96885e795405fe40952c6bb40) ([#3823](https://github.com/tauri-apps/plugins-workspace/pull/3823) by [@Legend-Master](https://github.com/tauri-apps/plugins-workspace/../../Legend-Master)) Update MSRV to 1.94.
-- [`63ebcfaf`](https://github.com/tauri-apps/plugins-workspace/commit/63ebcfaf396da4a96885e795405fe40952c6bb40) ([#3823](https://github.com/tauri-apps/plugins-workspace/pull/3823) by [@Legend-Master](https://github.com/tauri-apps/plugins-workspace/../../Legend-Master)) Updated `rfd` to 0.18 which uses `gtk` 0.19 to be compatible with tauri 2.13
-- [`63ebcfaf`](https://github.com/tauri-apps/plugins-workspace/commit/63ebcfaf396da4a96885e795405fe40952c6bb40) ([#3823](https://github.com/tauri-apps/plugins-workspace/pull/3823) by [@Legend-Master](https://github.com/tauri-apps/plugins-workspace/../../Legend-Master)) Update dependency `tauri` to 2.13.
+- [`a8370474`](https://github.com/tauri-apps/plugins-workspace/commit/a83704743caaae92ec537d8f2ef667a518b137be) ([#3815](https://github.com/tauri-apps/plugins-workspace/pull/3815) by [@lucasfernog](https://github.com/tauri-apps/plugins-workspace/../../lucasfernog)) Update MSRV to 1.94.
+- [`3dc122ca`](https://github.com/tauri-apps/plugins-workspace/commit/3dc122ca0e9c5f69c06abfb30d4c98b46292bd1f) ([#3820](https://github.com/tauri-apps/plugins-workspace/pull/3820) by [@renovate](https://github.com/tauri-apps/plugins-workspace/../../renovate)) Updated `rfd` to 0.18 which uses `gtk` 0.19 to be compatible with tauri 2.13
+- [`3dc122ca`](https://github.com/tauri-apps/plugins-workspace/commit/3dc122ca0e9c5f69c06abfb30d4c98b46292bd1f) ([#3820](https://github.com/tauri-apps/plugins-workspace/pull/3820) by [@renovate](https://github.com/tauri-apps/plugins-workspace/../../renovate)) Update dependency `tauri` to 2.13.
 
 ### Dependencies
 
