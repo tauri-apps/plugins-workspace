@@ -1,15 +1,5 @@
 # Changelog
 
-## [2.9.0]
-
-- [`a8370474`](https://github.com/tauri-apps/plugins-workspace/commit/a83704743caaae92ec537d8f2ef667a518b137be) ([#3815](https://github.com/tauri-apps/plugins-workspace/pull/3815) by [@lucasfernog](https://github.com/tauri-apps/plugins-workspace/../../lucasfernog)) Update MSRV to 1.94.
-- [`3dc122ca`](https://github.com/tauri-apps/plugins-workspace/commit/3dc122ca0e9c5f69c06abfb30d4c98b46292bd1f) ([#3820](https://github.com/tauri-apps/plugins-workspace/pull/3820) by [@renovate](https://github.com/tauri-apps/plugins-workspace/../../renovate)) Updated `rfd` to 0.18 which uses `gtk` 0.19 to be compatible with tauri 2.13
-- [`3dc122ca`](https://github.com/tauri-apps/plugins-workspace/commit/3dc122ca0e9c5f69c06abfb30d4c98b46292bd1f) ([#3820](https://github.com/tauri-apps/plugins-workspace/pull/3820) by [@renovate](https://github.com/tauri-apps/plugins-workspace/../../renovate)) Update dependency `tauri` to 2.13.
-
-### Dependencies
-
-- Upgraded to `fs-js@2.8.0`
-
 ## [2.8.4]
 
 - [`1331ca41`](https://github.com/tauri-apps/plugins-workspace/commit/1331ca4101e76f6ef773829df364d76ef77184ea) ([#3737](https://github.com/tauri-apps/plugins-workspace/pull/3737) by [@renovate](https://github.com/tauri-apps/plugins-workspace/../../renovate)) Updated dependency rfd to 0.17

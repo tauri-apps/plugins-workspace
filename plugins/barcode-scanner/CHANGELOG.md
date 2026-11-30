@@ -1,10 +1,5 @@
 # Changelog
 
-## [2.6.0]
-
-- [`a8370474`](https://github.com/tauri-apps/plugins-workspace/commit/a83704743caaae92ec537d8f2ef667a518b137be) ([#3815](https://github.com/tauri-apps/plugins-workspace/pull/3815) by [@lucasfernog](https://github.com/tauri-apps/plugins-workspace/../../lucasfernog)) Update MSRV to 1.94.
-- [`3dc122ca`](https://github.com/tauri-apps/plugins-workspace/commit/3dc122ca0e9c5f69c06abfb30d4c98b46292bd1f) ([#3820](https://github.com/tauri-apps/plugins-workspace/pull/3820) by [@renovate](https://github.com/tauri-apps/plugins-workspace/../../renovate)) Update dependency `tauri` to 2.13.
-
 ## [2.5.3]
 
 - [`d80b1be2`](https://github.com/tauri-apps/plugins-workspace/commit/d80b1be257f94e994a4382848d7a5b140ff2078e) ([#3551](https://github.com/tauri-apps/plugins-workspace/pull/3551) by [@bizkda](https://github.com/tauri-apps/plugins-workspace/../../bizkda)) On Android, expose the camera bound by an active scan so the torch plugin can turn the flash on and off during a scan.

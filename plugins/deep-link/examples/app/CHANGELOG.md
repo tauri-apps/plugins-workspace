@@ -1,11 +1,5 @@
 # Changelog
 
-## [2.2.19]
-
-### Dependencies
-
-- Upgraded to `deep-link-js@2.7.0`
-
 ## [2.2.18]
 
 ### Dependencies
