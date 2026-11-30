@@ -222,8 +222,8 @@ importers:
   examples/api:
     dependencies:
       '@tauri-apps/api':
-        specifier: ^2.12.0
-        version: 2.12.1
+        specifier: ^2.13.0
+        version: 2.13.0
       '@tauri-apps/plugin-autostart':
         specifier: workspace:*
         version: link:../../plugins/autostart
@@ -334,8 +334,8 @@ importers:
         specifier: ^0.3.1
         version: 0.3.1
       '@tauri-apps/api':
-        specifier: ^2.12.0
-        version: 2.12.1
+        specifier: ^2.13.0
+        version: 2.13.0
       '@tauri-apps/plugin-autostart':
         specifier: workspace:*
         version: link:../../plugins/autostart
@@ -463,38 +463,38 @@ importers:
   plugins/autostart:
     dependencies:
       '@tauri-apps/api':
-        specifier: ^2.12.0
-        version: 2.12.1
+        specifier: ^2.13.0
+        version: 2.13.0
 
   plugins/barcode-scanner:
     dependencies:
       '@tauri-apps/api':
-        specifier: ^2.12.0
-        version: 2.12.1
+        specifier: ^2.13.0
+        version: 2.13.0
 
   plugins/biometric:
     dependencies:
       '@tauri-apps/api':
-        specifier: ^2.12.0
-        version: 2.12.1
+        specifier: ^2.13.0
+        version: 2.13.0
 
   plugins/cli:
     dependencies:
       '@tauri-apps/api':
-        specifier: ^2.12.0
-        version: 2.12.1
+        specifier: ^2.13.0
+        version: 2.13.0
 
   plugins/clipboard-manager:
     dependencies:
       '@tauri-apps/api':
-        specifier: ^2.12.0
-        version: 2.12.1
+        specifier: ^2.13.0
+        version: 2.13.0
 
   plugins/deep-link:
     dependencies:
       '@tauri-apps/api':
-        specifier: ^2.12.0
-        version: 2.12.1
+        specifier: ^2.13.0
+        version: 2.13.0
     devDependencies:
       '@tauri-apps/cli':
         specifier: 2.13.0
@@ -503,8 +503,8 @@ importers:
   plugins/deep-link/examples/app:
     dependencies:
       '@tauri-apps/api':
-        specifier: ^2.12.0
-        version: 2.12.1
+        specifier: ^2.13.0
+        version: 2.13.0
       '@tauri-apps/plugin-deep-link':
         specifier: workspace:*
         version: link:../..
@@ -522,86 +522,86 @@ importers:
   plugins/dialog:
     dependencies:
       '@tauri-apps/api':
-        specifier: ^2.12.0
-        version: 2.12.1
+        specifier: ^2.13.0
+        version: 2.13.0
 
   plugins/fs:
     dependencies:
       '@tauri-apps/api':
-        specifier: ^2.12.0
-        version: 2.12.1
+        specifier: ^2.13.0
+        version: 2.13.0
 
   plugins/geolocation:
     dependencies:
       '@tauri-apps/api':
-        specifier: ^2.12.0
-        version: 2.12.1
+        specifier: ^2.13.0
+        version: 2.13.0
 
   plugins/global-shortcut:
     dependencies:
       '@tauri-apps/api':
-        specifier: ^2.12.0
-        version: 2.12.1
+        specifier: ^2.13.0
+        version: 2.13.0
 
   plugins/haptics:
     dependencies:
       '@tauri-apps/api':
-        specifier: ^2.12.0
-        version: 2.12.1
+        specifier: ^2.13.0
+        version: 2.13.0
 
   plugins/http:
     dependencies:
       '@tauri-apps/api':
-        specifier: ^2.12.0
-        version: 2.12.1
+        specifier: ^2.13.0
+        version: 2.13.0
 
   plugins/log:
     dependencies:
       '@tauri-apps/api':
-        specifier: ^2.12.0
-        version: 2.12.1
+        specifier: ^2.13.0
+        version: 2.13.0
 
   plugins/nfc:
     dependencies:
       '@tauri-apps/api':
-        specifier: ^2.12.0
-        version: 2.12.1
+        specifier: ^2.13.0
+        version: 2.13.0
 
   plugins/notification:
     dependencies:
       '@tauri-apps/api':
-        specifier: ^2.12.0
-        version: 2.12.1
+        specifier: ^2.13.0
+        version: 2.13.0
 
   plugins/opener:
     dependencies:
       '@tauri-apps/api':
-        specifier: ^2.12.0
-        version: 2.12.1
+        specifier: ^2.13.0
+        version: 2.13.0
 
   plugins/os:
     dependencies:
       '@tauri-apps/api':
-        specifier: ^2.12.0
-        version: 2.12.1
+        specifier: ^2.13.0
+        version: 2.13.0
 
   plugins/positioner:
     dependencies:
       '@tauri-apps/api':
-        specifier: ^2.12.0
-        version: 2.12.1
+        specifier: ^2.13.0
+        version: 2.13.0
 
   plugins/process:
     dependencies:
       '@tauri-apps/api':
-        specifier: ^2.12.0
-        version: 2.12.1
+        specifier: ^2.13.0
+        version: 2.13.0
 
   plugins/shell:
     dependencies:
       '@tauri-apps/api':
-        specifier: ^2.12.0
-        version: 2.12.1
+        specifier: ^2.13.0
+        version: 2.13.0
 
   plugins/single-instance/examples/vanilla:
     devDependencies:
@@ -612,14 +612,14 @@ importers:
   plugins/sql:
     dependencies:
       '@tauri-apps/api':
-        specifier: ^2.12.0
-        version: 2.12.1
+        specifier: ^2.13.0
+        version: 2.13.0
 
   plugins/store:
     dependencies:
       '@tauri-apps/api':
-        specifier: ^2.12.0
-        version: 2.12.1
+        specifier: ^2.13.0
+        version: 2.13.0
 
   plugins/store/examples/AppSettingsManager:
     devDependencies:
@@ -636,26 +636,26 @@ importers:
   plugins/stronghold:
     dependencies:
       '@tauri-apps/api':
-        specifier: ^2.12.0
-        version: 2.12.1
+        specifier: ^2.13.0
+        version: 2.13.0
 
   plugins/updater:
     dependencies:
       '@tauri-apps/api':
-        specifier: ^2.12.0
-        version: 2.12.1
+        specifier: ^2.13.0
+        version: 2.13.0
 
   plugins/upload:
     dependencies:
       '@tauri-apps/api':
-        specifier: ^2.12.0
-        version: 2.12.1
+        specifier: ^2.13.0
+        version: 2.13.0
 
   plugins/websocket:
     dependencies:
       '@tauri-apps/api':
-        specifier: ^2.12.0
-        version: 2.12.1
+        specifier: ^2.13.0
+        version: 2.13.0
 
   plugins/websocket/examples/tauri-app:
     dependencies:
@@ -676,8 +676,8 @@ importers:
   plugins/window-state:
     dependencies:
       '@tauri-apps/api':
-        specifier: ^2.12.0
-        version: 2.12.1
+        specifier: ^2.13.0
+        version: 2.13.0
 
 packages:
 
@@ -1848,8 +1848,8 @@ packages:
       svelte: ^5.46.4
       vite: ^8.0.0-beta.7 || ^8.0.0
 
-  '@tauri-apps/api@2.12.1':
-    resolution: {integrity: sha512-DeyFHa3wynpyoqTDikDEDGTJIq4LQ5USfolQGRmGIWT6JMADyxZBTDa5cAdT3tDg73rUXufPaCwN7aXBos4OnQ==}
+  '@tauri-apps/api@2.13.0':
+    resolution: {integrity: sha512-O0uLpOZcFxbHMtkSv8sE6WNTuoUu4pOHtKQn0R6GPAFNJaOgaFa+LrR3emw1jRWA9ebVC8PZUS3Q2p881yFNrA==}
 
   '@tauri-apps/cli-darwin-arm64@2.13.0':
     resolution: {integrity: sha512-xqWG7E1j6HEcU0ZMXIxNP5MqtR3LKfvb+6iH5bvG6e3QgpaEP1Syz/j1fnX7M55Raqi6Rs4FJGTHlsG8C65Mtg==}
@@ -5345,7 +5345,7 @@ snapshots:
       vite: 8.3.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
       vitefu: 1.1.3(vite@8.3.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
 
-  '@tauri-apps/api@2.12.1': {}
+  '@tauri-apps/api@2.13.0': {}
 
   '@tauri-apps/cli-darwin-arm64@2.13.0':
     optional: true
