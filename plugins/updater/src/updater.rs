@@ -154,10 +154,6 @@ pub type OnBeforeRequest = Arc<dyn Fn(ClientBuilder) -> ClientBuilder + Send + S
 /// It receives the current application version and the remote release,
 /// and returns `true` when the release should be treated as an update.
 pub type VersionComparator = Arc<dyn Fn(Version, RemoteRelease) -> bool + Send + Sync>;
-#[cfg(target_os = "macos")]
-type MainThreadClosure = Box<dyn FnOnce() + Send + Sync + 'static>;
-#[cfg(target_os = "macos")]
-type RunOnMainThread = Arc<dyn Fn(MainThreadClosure) -> tauri::Result<()> + Send + Sync + 'static>;
 
 // TODO: Move more fields to this in v3 if we can mark those fields non `pub`
 /// Updater context shared between [`UpdaterBuilder`], [`Updater`] and [`Update`]
@@ -165,8 +161,6 @@ type RunOnMainThread = Arc<dyn Fn(MainThreadClosure) -> tauri::Result<()> + Send
 struct UpdaterContext {
     config: Config,
     configure_client: Option<OnBeforeRequest>,
-    #[cfg(target_os = "macos")]
-    run_on_main_thread: RunOnMainThread,
     /// App name, used for creating named tempfiles
     #[cfg(windows)]
     app_name: String,
@@ -199,11 +193,6 @@ pub struct UpdaterBuilder {
 
 impl UpdaterBuilder {
     pub(crate) fn new<R: Runtime>(app: &AppHandle<R>, config: crate::Config) -> Self {
-        #[cfg(target_os = "macos")]
-        let run_on_main_thread = {
-            let app_ = app.clone();
-            Arc::new(move |f| app_.run_on_main_thread(f))
-        };
         Self {
             context: UpdaterContext {
                 #[cfg(windows)]
@@ -214,8 +203,6 @@ impl UpdaterBuilder {
                     .unwrap_or_default(),
                 config,
                 configure_client: None,
-                #[cfg(target_os = "macos")]
-                run_on_main_thread,
                 #[cfg(windows)]
                 app_name: app.package_info().name.clone(),
                 #[cfg(windows)]
@@ -1590,20 +1577,7 @@ impl Update {
                 ))
             );
 
-            let (tx, rx) = std::sync::mpsc::channel();
-            let res = (self.context.run_on_main_thread)(Box::new(move || {
-                let mut script =
-                    osakit::Script::new_from_source(osakit::Language::AppleScript, &apple_script);
-                let result = match script.compile() {
-                    Ok(()) => script.execute().map(|_| ()).map_err(|e| e.to_string()),
-                    Err(e) => Err(e.to_string()),
-                };
-                let _ = tx.send(result);
-            }));
-            // `recv` only fails when the closure never ran, which `res` then reports
-            let result = res
-                .map_err(|e| e.to_string())
-                .and_then(|()| rx.recv().map_err(|e| e.to_string())?);
+            let result = run_osascript(&apple_script);
 
             if let Err(err) = result {
                 log::error!("failed to move the new app into place: {err}");
@@ -1701,6 +1675,26 @@ fn sh_quote(path: &Path) -> String {
 #[cfg(target_os = "macos")]
 fn applescript_string(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', r"\\").replace('"', "\\\""))
+}
+
+/// Runs `script` with `/usr/bin/osascript` as a child process on the calling thread.
+/// The privileged install needs this rather than executing the script on the main
+/// thread, where the `with administrator privileges` password prompt would block the
+/// event loop and freeze the app's windows until the dialog is dismissed.
+#[cfg(target_os = "macos")]
+fn run_osascript(script: &str) -> std::result::Result<(), String> {
+    std::process::Command::new("/usr/bin/osascript")
+        .arg("-e")
+        .arg(script)
+        .output()
+        .map_err(|e| e.to_string())
+        .and_then(|output| {
+            if output.status.success() {
+                Ok(())
+            } else {
+                Err(String::from_utf8_lossy(&output.stderr).into_owned())
+            }
+        })
 }
 
 /// After a failed install, returns where the previous app is if it never made it back to
@@ -2658,6 +2652,16 @@ mod tests {
             String::from_utf8_lossy(&output.stderr)
         );
         assert_privileged_install_command_moved(dir.path());
+    }
+
+    /// `run_osascript` reports a failing script's stderr, which the privileged install's
+    /// error handling relies on.
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn run_osascript_reports_failures() {
+        assert!(super::run_osascript("return 1").is_ok());
+        let err = super::run_osascript("this is not applescript").unwrap_err();
+        assert!(!err.is_empty());
     }
 
     /// The privileged install swaps the bundles where the file system can, so on APFS it
