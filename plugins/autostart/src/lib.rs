@@ -301,6 +301,9 @@ impl Builder {
 
     /// Sets the app name to be used for the auto start entry.
     ///
+    /// With [`MacosLauncher::SMAppService`], macOS names the login item after the app
+    /// bundle. The name set here is only used for the Launch Agent plist.
+    ///
     /// ## Examples
     ///
     /// ```
@@ -392,7 +395,8 @@ impl Builder {
 
 /// Initializes the plugin.
 ///
-/// `args` - are passed to your app on startup.
+/// `args` - are passed to your app on startup. They are not passed with
+/// [`MacosLauncher::SMAppService`] on macOS 13 and later.
 pub fn init<R: Runtime>(
     #[allow(unused)] macos_launcher: MacosLauncher,
     args: Option<Vec<&'static str>>,
