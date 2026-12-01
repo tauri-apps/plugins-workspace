@@ -35,7 +35,8 @@ for (const pkg of packages) {
     '--no-fail-fast',
     ...tests.flatMap((target) => ['--test', target.name]),
     '--',
-    '--include-ignored'
+    // Only run ignored tests, other tests runs in Test Rust (.github/workflows/test-rust.yml)
+    '--ignored'
   ]
   console.log(`cargo ${args.join(' ')}`)
   const result = spawnSync('cargo', args, { stdio: 'inherit' })
