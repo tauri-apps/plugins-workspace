@@ -84,6 +84,9 @@ jobs:
         with:
           fetch-depth: 0
 
+      # Becareful when bumping over 1.99!
+      # Our v1 updater migration test builds windows@0.38 which fails to run on rust 1.100,
+      # see https://github.com/rust-lang/rust/issues/165915
       - uses: dtolnay/rust-toolchain@1.94
 
       - name: install Linux dependencies
