@@ -20,6 +20,7 @@ on:
     paths: &paths
       - '.github/workflows/integration-tests.yml'
       - '.scripts/ci/affected-rust-packages.js'
+      - '.scripts/ci/run-integration-tests.js'
       - 'plugins/updater/**'
       - '!plugins/updater/guest-js/**'
       - '!plugins/updater/*.md'
@@ -62,7 +63,9 @@ jobs:
         env:
           BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
           ALL: ${{ inputs.all == true || github.event_name == 'workflow_dispatch' }}
-          GLOBAL_PATHS: .github/workflows/integration-tests.yml
+          GLOBAL_PATHS: |
+            .github/workflows/integration-tests.yml
+            .scripts/ci/run-integration-tests.js
 
   run-integration-tests:
     needs: changes
@@ -100,16 +103,6 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-binstall
-
-      # For not to unify features across all selected crates to avoid pulling in tauri's common-controls-v6 feature
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-hack
-
-      # For not to fail on packages without integration tests
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-nextest
 
       # The latest published 2.x CLI, downloaded from its GitHub release. `--pkg-fmt` because the
       # crate's binstall metadata expects a .tgz on aarch64-apple-darwin, where the release only
@@ -149,4 +142,4 @@ jobs:
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
         # The single-instance D-Bus test is also ignored by default, but needs a session bus and
         # runs in test-rust.yml instead.
-        run: cargo hack nextest run --workspace --exclude tauri-plugin-single-instance --run-ignored=all --no-tests=pass --filterset 'kind(test)'
+        run: node .scripts/ci/run-integration-tests.js --exclude tauri-plugin-single-instance
