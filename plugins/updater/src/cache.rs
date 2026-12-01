@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 #[cfg(feature = "cache")]
-use std::{sync::Arc, time::Duration};
+use std::time::Duration;
 
 #[cfg(feature = "cache")]
 use http_cache_quickcache::QuickManager;
@@ -173,13 +173,6 @@ impl CacheManager {
                     shared: false,
                     ..Default::default()
                 }),
-                // `DEFAULT_TTL` would otherwise also keep error statuses `http-cache` considers
-                // cacheable, like a 404 while a release is being published, for an hour.
-                // Only a manifest (200) or "no update" (204) is worth storing.
-                response_cache_mode_fn: Some(Arc::new(|_, response| {
-                    (!matches!(response.status, 200 | 204))
-                        .then_some(http_cache_reqwest::CacheMode::NoStore)
-                })),
                 ..Default::default()
             },
         })
@@ -452,12 +445,21 @@ mod tests {
             assert_hits(&enabled_pending_default(), None, 204, &[], 3, 1).await;
         }
 
+        // Cacheable errors are kept like any other response, so a server mistake (e.g. a renamed
+        // manifest returning 404) doesn't make every client hit it on each check.
         #[tokio::test]
-        async fn does_not_store_error_responses() {
+        async fn caches_cacheable_error_responses() {
             for status in [404, 410, 501] {
-                assert_hits(&enabled_pending_default(), None, status, &[], 3, 3).await;
+                assert_hits(&enabled_pending_default(), None, status, &[], 3, 1).await;
                 let headers = [("cache-control", "max-age=60")];
-                assert_hits(&enabled_pending_default(), None, status, &headers, 3, 3).await;
+                assert_hits(&enabled_pending_default(), None, status, &headers, 3, 1).await;
+            }
+        }
+
+        #[tokio::test]
+        async fn does_not_store_uncacheable_error_responses() {
+            for status in [500, 503] {
+                assert_hits(&enabled_pending_default(), None, status, &[], 3, 3).await;
             }
         }
 
