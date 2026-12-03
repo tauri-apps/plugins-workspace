@@ -21,7 +21,7 @@ use tauri::utils::config::{Updater, V1Compatible};
 static BUILD_LOCK: Mutex<()> = Mutex::new(());
 static APP_BUILT: OnceLock<()> = OnceLock::new();
 
-const VERSION_RESOURCE: &str = "app-updater-version";
+const VERSION_RESOURCE: &str = "app-updater-version.txt";
 const UPDATER_CONFIG: &str = "APP_UPDATER_CONFIG";
 
 const UPDATER_PRIVATE_KEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHJzaWduIGVuY3J5cHRlZCBzZWNyZXQga2V5ClJXUlRZMEl5TlFOMFpXYzJFOUdjeHJEVXY4WE1TMUxGNDJVUjNrMmk1WlR3UVJVUWwva0FBQkFBQUFBQUFBQUFBQUlBQUFBQUpVK3ZkM3R3eWhyN3hiUXhQb2hvWFVzUW9FbEs3NlNWYjVkK1F2VGFRU1FEaGxuRUtlell5U0gxYS9DbVRrS0YyZVJGblhjeXJibmpZeGJjS0ZKSUYwYndYc2FCNXpHalM3MHcrODMwN3kwUG9SOWpFNVhCSUd6L0E4TGRUT096TEtLR1JwT1JEVFU9Cg==";
@@ -118,7 +118,7 @@ fn bundle_app(cwd: &Path, root_dir: &Path, config: &Config, target: BundleTarget
     });
 
     // The installed app reads its version from this resource when it starts.
-    let version_path = root_dir.join("target/release/bundle-version");
+    let version_path = root_dir.join("target/release/bundle-version.txt");
     std::fs::write(&version_path, config.version).expect("failed to write bundle version");
     let mut config = serde_json::to_value(config).unwrap();
     config["bundle"]["resources"] =

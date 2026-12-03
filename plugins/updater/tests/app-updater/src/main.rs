@@ -12,7 +12,7 @@ fn main() {
     let resource_dir =
         tauri::utils::platform::resource_dir(context.package_info(), &tauri::Env::default());
     if let Ok(dir) = resource_dir {
-        match std::fs::read_to_string(dir.join("app-updater-version")) {
+        match std::fs::read_to_string(dir.join("app-updater-version.txt")) {
             Ok(version) => context.package_info_mut().version = version.parse().unwrap(),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => panic!("failed to read bundled app version: {error}"),
