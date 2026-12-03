@@ -18,9 +18,10 @@ exclude = [
 ]
 
 [features]
-default = ["gtk3"]
+default = ["xdg-portal"]
 xdg-portal = ["rfd/xdg-portal", "rfd/wayland"]
 gtk3 = ["rfd/gtk3"]
+gtk4 = ["rfd/gtk4"]
 
 [package.metadata.docs.rs]
 targets = ["x86_64-unknown-linux-gnu", "x86_64-linux-android"]
@@ -47,7 +48,7 @@ tauri-plugin-fs = { path = "../fs", version = "3.0.0-alpha.3" }
 
 
 [target."cfg(any(target_os = \"macos\", windows, target_os = \"linux\", target_os = \"dragonfly\", target_os = \"freebsd\", target_os = \"openbsd\", target_os = \"netbsd\"))".dependencies]
-rfd = { version = "0.17", default-features = false, features = [
+rfd = { version = "0.18", default-features = false, features = [
   "common-controls-v6",
 ] }
 
