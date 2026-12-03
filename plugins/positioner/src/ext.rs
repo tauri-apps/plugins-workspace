@@ -239,9 +239,10 @@ struct MonitorGeometry {
 /// against the display bounds in points.
 ///
 /// The tray icon sits in its screen's menu bar, so when the position matches more than one
-/// monitor, pick the one whose menu bar (from the top of the monitor to the top of its work
-/// area) is as tall as the icon. If that does not settle it, for example with a hidden menu bar,
-/// prefer `current`, the monitor the window is on. Returns `None` when nothing fits.
+/// monitor, prefer the ones whose top edge is at the icon's top, then the one whose menu bar
+/// (from the top of the monitor to the top of its work area) is as tall as the icon. If that
+/// does not settle it, for example with a hidden menu bar, prefer `current`, the monitor the
+/// window is on. Returns `None` when nothing fits.
 #[cfg(all(feature = "tray-icon", target_os = "macos"))]
 fn macos_tray_monitor(
     monitors: &[MonitorGeometry],
@@ -262,6 +263,20 @@ fn macos_tray_monitor(
         .map(|(i, _)| i)
         .collect();
 
+    if let [index] = candidates[..] {
+        return Some(index);
+    }
+
+    let at_top: Vec<usize> = candidates
+        .iter()
+        .copied()
+        .filter(|&i| monitors[i].position.y as f64 == tray_position.y)
+        .collect();
+    let candidates = if at_top.is_empty() {
+        candidates
+    } else {
+        at_top
+    };
     if let [index] = candidates[..] {
         return Some(index);
     }
@@ -569,6 +584,34 @@ mod tests {
             tray_on(&monitors(30, 30), 2122.0, EXTERNAL_ICON, Some(1)),
             Some(1)
         );
+    }
+
+    #[test]
+    fn stacked_monitors_are_told_apart_by_the_top_edge() {
+        // The 1x display below the Retina one, its top at 1117 points. Physical y 1117 is also
+        // inside the Retina rect. Hidden menu bars, so only the top edge can decide.
+        let stacked = [
+            MonitorGeometry {
+                position: PhysicalPosition::new(0, 0),
+                size: PhysicalSize::new(3456, 2234),
+                work_area_top: 0,
+            },
+            MonitorGeometry {
+                position: PhysicalPosition::new(0, 1117),
+                size: PhysicalSize::new(1920, 1080),
+                work_area_top: 1117,
+            },
+        ];
+        let tray = |x: f64, y: f64, size: (f64, f64)| {
+            macos_tray_monitor(
+                &stacked,
+                PhysicalPosition::new(x, y),
+                PhysicalSize::new(size.0, size.1),
+                Some(0),
+            )
+        };
+        assert_eq!(tray(1500.0, 1117.0, EXTERNAL_ICON), Some(1));
+        assert_eq!(tray(1500.0, 0.0, RETINA_ICON), Some(0));
     }
 
     #[test]
