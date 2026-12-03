@@ -5,6 +5,12 @@
 //! Upload files from disk to a remote server over HTTP.
 //!
 //! Download files from a remote HTTP server to disk.
+//!
+//! ## Cargo features
+//!
+//! - **rustls-tls** *(enabled by default)*: Enables TLS functionality provided by `rustls`.
+//! - **native-tls**: Enables TLS functionality provided by `native-tls`.
+//! - **native-tls-vendored**: Enables the `vendored` feature of `native-tls`.
 
 #![doc(
     html_logo_url = "https://github.com/tauri-apps/tauri/raw/dev/app-icon.png",
@@ -15,12 +21,11 @@ mod transfer_stats;
 use transfer_stats::TransferStats;
 
 use futures_util::TryStreamExt;
-use serde::{ser::Serializer, Deserialize, Serialize};
+use serde::{Deserialize, Serialize, ser::Serializer};
 use tauri::{
-    command,
+    Runtime, command,
     ipc::Channel,
     plugin::{Builder as PluginBuilder, TauriPlugin},
-    Runtime,
 };
 use tokio::{
     fs::File,
@@ -32,24 +37,39 @@ use read_progress_stream::ReadProgressStream;
 
 use std::collections::HashMap;
 
+/// The HTTP method used to send the file in the `upload` command.
+///
+/// Serialized as an uppercase string (`"POST"`, `"PUT"` or `"PATCH"`) to match the JavaScript
+/// guest bindings.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "UPPERCASE")]
 pub enum HttpMethod {
+    /// Send the file with an HTTP `POST` request. This is the default when no method is given.
     Post,
+    /// Send the file with an HTTP `PUT` request.
     Put,
+    /// Send the file with an HTTP `PATCH` request.
     Patch,
 }
 
 type Result<T> = std::result::Result<T, Error>;
 
+/// The error type returned by this plugin's `upload` and `download` commands.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// An I/O error, for example failing to open, read or write the file at the given path, or
+    /// the background task that performs the transfer panicking.
     #[error(transparent)]
     Io(#[from] std::io::Error),
+    /// An error returned by the underlying [`reqwest`] HTTP client while sending the request or
+    /// reading the response.
     #[error(transparent)]
     Request(#[from] reqwest::Error),
+    /// The content length of the request or response could not be determined.
     #[error("{0}")]
     ContentLength(String),
+    /// The HTTP response did not indicate success. Contains the status code and the response
+    /// body text.
     #[error("request failed with status code {0}: {1}")]
     HttpErrorCode(u16, String),
 }
@@ -72,6 +92,16 @@ struct ProgressPayload {
     transfer_speed: u64,
 }
 
+fn http_client() -> reqwest::Client {
+    #[cfg(feature = "rustls-tls")]
+    if rustls::crypto::CryptoProvider::get_default().is_none() {
+        // This can only fail if there is already a default provider which we checked for already.
+        let _ = rustls::crypto::ring::default_provider().install_default();
+    }
+
+    reqwest::Client::new()
+}
+
 #[command]
 async fn download(
     url: String,
@@ -81,7 +111,7 @@ async fn download(
     on_progress: Channel<ProgressPayload>,
 ) -> Result<()> {
     tokio::spawn(async move {
-        let client = reqwest::Client::new();
+        let client = http_client();
         let mut request = if let Some(body) = body {
             client.post(&url).body(body)
         } else {
@@ -140,7 +170,7 @@ async fn upload(
         let http_method = method.unwrap_or(HttpMethod::Post);
 
         // Create the request and attach the file to the body
-        let client = reqwest::Client::new();
+        let client = http_client();
         let mut request = match http_method {
             HttpMethod::Put => client.put(&url),
             HttpMethod::Patch => client.patch(&url),
@@ -187,6 +217,7 @@ fn file_to_body(channel: Channel<ProgressPayload>, file: File, file_len: u64) ->
     ))
 }
 
+/// Initializes the upload plugin, registering the `upload` and `download` commands.
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     PluginBuilder::new("upload")
         .invoke_handler(tauri::generate_handler![download, upload])

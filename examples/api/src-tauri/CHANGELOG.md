@@ -1,5 +1,296 @@
 # Changelog
 
+## [3.0.0-alpha.4]
+
+### Dependencies
+
+- Upgraded to `http@3.0.0-alpha.3`
+- Upgraded to `barcode-scanner@3.0.0-alpha.3`
+- Upgraded to `biometric@3.0.0-alpha.3`
+- Upgraded to `clipboard-manager@3.0.0-alpha.3`
+- Upgraded to `dialog@3.0.0-alpha.4`
+- Upgraded to `fs@3.0.0-alpha.3`
+- Upgraded to `geolocation@3.0.0-alpha.3`
+- Upgraded to `global-shortcut@3.0.0-alpha.3`
+- Upgraded to `haptics@3.0.0-alpha.3`
+- Upgraded to `log@3.0.0-alpha.3`
+- Upgraded to `nfc@3.0.0-alpha.3`
+- Upgraded to `notification@3.0.0-alpha.3`
+- Upgraded to `opener@3.0.0-alpha.3`
+- Upgraded to `shell@3.0.0-alpha.3`
+- Upgraded to `updater@3.0.0-alpha.3`
+- Upgraded to `cli@3.0.0-alpha.3`
+- Upgraded to `os@3.0.0-alpha.3`
+- Upgraded to `process@3.0.0-alpha.3`
+- Upgraded to `store@3.0.0-alpha.3`
+- Upgraded to `window-state@3.0.0-alpha.3`
+- Upgraded to `torch@3.0.0-alpha.0`
+- Upgraded to `upload@3.0.0-alpha.3`
+
+## [3.0.0-alpha.3]
+
+### Dependencies
+
+- Upgraded to `dialog@3.0.0-alpha.3`
+
+## [3.0.0-alpha.2]
+
+### Dependencies
+
+- Upgraded to `dialog@3.0.0-alpha.2`
+- Upgraded to `fs@3.0.0-alpha.2`
+- Upgraded to `http@3.0.0-alpha.2`
+- Upgraded to `log@3.0.0-alpha.2`
+- Upgraded to `barcode-scanner@3.0.0-alpha.2`
+- Upgraded to `biometric@3.0.0-alpha.2`
+- Upgraded to `cli@3.0.0-alpha.2`
+- Upgraded to `clipboard-manager@3.0.0-alpha.2`
+- Upgraded to `global-shortcut@3.0.0-alpha.2`
+- Upgraded to `nfc@3.0.0-alpha.2`
+- Upgraded to `notification@3.0.0-alpha.2`
+- Upgraded to `opener@3.0.0-alpha.2`
+- Upgraded to `os@3.0.0-alpha.2`
+- Upgraded to `process@3.0.0-alpha.2`
+- Upgraded to `shell@3.0.0-alpha.2`
+- Upgraded to `store@3.0.0-alpha.2`
+- Upgraded to `updater@3.0.0-alpha.2`
+- Upgraded to `upload@3.0.0-alpha.2`
+- Upgraded to `window-state@3.0.0-alpha.2`
+- Upgraded to `haptics@3.0.0-alpha.2`
+- Upgraded to `geolocation@3.0.0-alpha.2`
+
+## [3.0.0-alpha.1]
+
+### Dependencies
+
+- Upgraded to `barcode-scanner@3.0.0-alpha.1`
+- Upgraded to `biometric@3.0.0-alpha.1`
+- Upgraded to `cli@3.0.0-alpha.1`
+- Upgraded to `clipboard-manager@3.0.0-alpha.1`
+- Upgraded to `dialog@3.0.0-alpha.1`
+- Upgraded to `fs@3.0.0-alpha.1`
+- Upgraded to `global-shortcut@3.0.0-alpha.1`
+- Upgraded to `http@3.0.0-alpha.1`
+- Upgraded to `log@3.0.0-alpha.1`
+- Upgraded to `nfc@3.0.0-alpha.1`
+- Upgraded to `notification@3.0.0-alpha.1`
+- Upgraded to `opener@3.0.0-alpha.1`
+- Upgraded to `os@3.0.0-alpha.1`
+- Upgraded to `process@3.0.0-alpha.1`
+- Upgraded to `shell@3.0.0-alpha.1`
+- Upgraded to `store@3.0.0-alpha.1`
+- Upgraded to `updater@3.0.0-alpha.1`
+- Upgraded to `upload@3.0.0-alpha.1`
+- Upgraded to `window-state@3.0.0-alpha.1`
+- Upgraded to `haptics@3.0.0-alpha.1`
+- Upgraded to `geolocation@3.0.0-alpha.1`
+
+## [3.0.0-alpha.0]
+
+### Dependencies
+
+- Upgraded to `barcode-scanner@3.0.0-alpha.0`
+- Upgraded to `biometric@3.0.0-alpha.0`
+- Upgraded to `cli@3.0.0-alpha.0`
+- Upgraded to `clipboard-manager@3.0.0-alpha.0`
+- Upgraded to `dialog@3.0.0-alpha.0`
+- Upgraded to `fs@3.0.0-alpha.0`
+- Upgraded to `global-shortcut@3.0.0-alpha.0`
+- Upgraded to `http@3.0.0-alpha.0`
+- Upgraded to `log@3.0.0-alpha.0`
+- Upgraded to `nfc@3.0.0-alpha.0`
+- Upgraded to `notification@3.0.0-alpha.0`
+- Upgraded to `opener@3.0.0-alpha.0`
+- Upgraded to `os@3.0.0-alpha.0`
+- Upgraded to `process@3.0.0-alpha.0`
+- Upgraded to `shell@3.0.0-alpha.0`
+- Upgraded to `store@3.0.0-alpha.0`
+- Upgraded to `updater@3.0.0-alpha.0`
+- Upgraded to `haptics@3.0.0-alpha.0`
+- Upgraded to `geolocation@3.0.0-alpha.0`
+
+## [2.0.56]
+
+### Dependencies
+
+- Upgraded to `barcode-scanner@2.5.3`
+- Upgraded to `biometric@2.5.0`
+- Upgraded to `clipboard-manager@2.5.0`
+- Upgraded to `fs@2.7.1`
+- Upgraded to `notification@2.7.0`
+- Upgraded to `opener@2.7.2`
+- Upgraded to `geolocation@2.5.0`
+- Upgraded to `http@2.8.3`
+- Upgraded to `updater@2.14.0`
+- Upgraded to `dialog@2.8.3`
+
+## [2.0.55]
+
+### Dependencies
+
+- Upgraded to `dialog@2.8.2`
+- Upgraded to `fs@2.7.0`
+- Upgraded to `global-shortcut@2.4.1`
+- Upgraded to `barcode-scanner@2.5.2`
+- Upgraded to `biometric@2.4.2`
+- Upgraded to `clipboard-manager@2.4.2`
+- Upgraded to `geolocation@2.4.2`
+- Upgraded to `haptics@2.4.2`
+- Upgraded to `log@2.10.1`
+- Upgraded to `nfc@2.4.2`
+- Upgraded to `notification@2.6.0`
+- Upgraded to `opener@2.7.1`
+- Upgraded to `shell@2.5.0`
+- Upgraded to `updater@2.13.3`
+- Upgraded to `http@2.8.2`
+
+## [2.0.54]
+
+### Dependencies
+
+- Upgraded to `shell@2.4.1`
+
+## [2.0.53]
+
+### Dependencies
+
+- Upgraded to `http@2.8.1`
+- Upgraded to `updater@2.13.2`
+
+## [2.0.52]
+
+### Dependencies
+
+- Upgraded to `barcode-scanner@2.5.1`
+- Upgraded to `biometric@2.4.1`
+- Upgraded to `clipboard-manager@2.4.1`
+- Upgraded to `dialog@2.8.1`
+- Upgraded to `geolocation@2.4.1`
+- Upgraded to `haptics@2.4.1`
+- Upgraded to `nfc@2.4.1`
+- Upgraded to `notification@2.5.1`
+
+## [2.0.51]
+
+### Dependencies
+
+- Upgraded to `opener@2.7.0`
+- Upgraded to `updater@2.13.1`
+
+## [2.0.50]
+
+### Dependencies
+
+- Upgraded to `barcode-scanner@2.5.0`
+- Upgraded to `biometric@2.4.0`
+- Upgraded to `clipboard-manager@2.4.0`
+- Upgraded to `dialog@2.8.0`
+- Upgraded to `fs@2.6.0`
+- Upgraded to `geolocation@2.4.0`
+- Upgraded to `haptics@2.4.0`
+- Upgraded to `nfc@2.4.0`
+- Upgraded to `notification@2.5.0`
+- Upgraded to `opener@2.6.0`
+- Upgraded to `shell@2.4.0`
+- Upgraded to `cli@2.5.0`
+- Upgraded to `global-shortcut@2.4.0`
+- Upgraded to `http@2.8.0`
+- Upgraded to `log@2.10.0`
+- Upgraded to `os@2.4.0`
+- Upgraded to `process@2.4.0`
+- Upgraded to `store@2.5.0`
+- Upgraded to `updater@2.13.0`
+
+## [2.0.49]
+
+### Dependencies
+
+- Upgraded to `http@2.7.0`
+- Upgraded to `log@2.9.2`
+- Upgraded to `updater@2.12.0`
+
+## [2.0.48]
+
+### Dependencies
+
+- Upgraded to `http@2.6.1`
+- Upgraded to `store@2.4.5`
+
+## [2.0.47]
+
+### Dependencies
+
+- Upgraded to `barcode-scanner@2.4.6`
+- Upgraded to `biometric@2.3.3`
+- Upgraded to `clipboard-manager@2.3.3`
+- Upgraded to `dialog@2.7.3`
+- Upgraded to `fs@2.5.2`
+- Upgraded to `geolocation@2.3.3`
+- Upgraded to `haptics@2.3.3`
+- Upgraded to `nfc@2.3.6`
+- Upgraded to `notification@2.4.0`
+- Upgraded to `opener@2.5.5`
+- Upgraded to `shell@2.3.6`
+- Upgraded to `http@2.6.0`
+- Upgraded to `log@2.9.1`
+- Upgraded to `updater@2.11.0`
+
+## \[2.0.46]
+
+### Dependencies
+
+- Upgraded to `dialog@2.7.2`
+- Upgraded to `store@2.4.4`
+
+## \[2.0.45]
+
+### Dependencies
+
+- Upgraded to `log@2.9.0`
+
+## \[2.0.44]
+
+### Dependencies
+
+- Upgraded to `barcode-scanner@2.4.5`
+- Upgraded to `global-shortcut@2.3.2`
+
+## \[2.0.43]
+
+### Dependencies
+
+- Upgraded to `fs@2.5.1`
+- Upgraded to `opener@2.5.4`
+- Upgraded to `store@2.4.3`
+- Upgraded to `dialog@2.7.1`
+- Upgraded to `http@2.5.9`
+
+## \[2.0.42]
+
+### Dependencies
+
+- Upgraded to `fs@2.5.0`
+- Upgraded to `http@2.5.8`
+- Upgraded to `updater@2.10.1`
+- Upgraded to `nfc@2.3.5`
+- Upgraded to `dialog@2.7.0`
+
+## \[2.0.41]
+
+### Dependencies
+
+- Upgraded to `updater@2.10.0`
+- Upgraded to `barcode-scanner@2.4.4`
+- Upgraded to `http@2.5.7`
+- Upgraded to `shell@2.3.5`
+
+## \[2.0.40]
+
+### Dependencies
+
+- Upgraded to `http@2.5.6`
+- Upgraded to `dialog@2.6.0`
+
 ## \[2.0.39]
 
 ### Dependencies

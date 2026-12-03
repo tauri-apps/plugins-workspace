@@ -1,11 +1,8 @@
 [advisories]
 ignore = [
-  # time 0.1
-  "RUSTSEC-2020-0071",
-  # needs sqlx 0.7 (still in alpha)
-  "RUSTSEC-2022-0090",
-  # wry needs kuchiki on Android
-  "RUSTSEC-2023-0019",
-  # atty is only used when the `colored` feature is enabled on tauri-plugin-log
-  "RUSTSEC-2021-0145",
+  # rsa Marvin Attack
+  "RUSTSEC-2023-0071",
+  # crypto-bigint timing variability, pulled in by stronghold through
+  # iota-crypto -> k256 0.13; no release of iota-crypto uses a fixed version
+  "RUSTSEC-2026-0387",
 ]

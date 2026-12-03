@@ -106,14 +106,17 @@ fn _f() {
     };
 }
 
-const COMMANDS: &[&str] = &["open_url", "open_path", "reveal_item_in_dir"];
+const COMMANDS: &[&str] = &["open_url", "open_path", "reveal_items_in_dir"];
 
 fn main() {
     tauri_plugin::Builder::new(COMMANDS)
         .global_api_script_path("./api-iife.js")
         .android_path("android")
         .ios_path("ios")
-        .global_scope_schema(schemars::schema_for!(OpenerScopeEntry))
+        .global_scope_schema(
+            schemars::SchemaGenerator::new(schemars::generate::SchemaSettings::draft07())
+                .into_root_schema_for::<OpenerScopeEntry>(),
+        )
         .build();
 
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap();

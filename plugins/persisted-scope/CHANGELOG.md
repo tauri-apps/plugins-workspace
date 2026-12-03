@@ -1,5 +1,78 @@
 # Changelog
 
+## [3.0.0-alpha.3]
+
+- [``](https://github.com/tauri-apps/plugins-workspace/commit/undefined) Ported changes from v2.
+
+### Dependencies
+
+- Upgraded to `fs@3.0.0-alpha.3`
+
+## [3.0.0-alpha.2]
+
+- [`2fd27c2d`](https://github.com/tauri-apps/plugins-workspace/commit/2fd27c2d43966a86e436ecd538e133e1812cc641) Update MSRV to 1.95 to match tauri.
+
+### Dependencies
+
+- Upgraded to `fs@3.0.0-alpha.2`
+
+## [3.0.0-alpha.1]
+
+- [`15bf611d`](https://github.com/tauri-apps/plugins-workspace/commit/15bf611d68b15f343c0e8f6834a64d0cf2cc1637) Update to tauri v3.0.0-alpha.2.
+
+### Dependencies
+
+- Upgraded to `fs@3.0.0-alpha.1`
+
+## [3.0.0-alpha.0]
+
+- [`363438b5`](https://github.com/tauri-apps/plugins-workspace/commit/363438b50a09162379d57c7c7bfc132520c1e5d4) Update to tauri 3.0 alpha.
+
+### Dependencies
+
+- Upgraded to `fs@3.0.0-alpha.0`
+
+## [2.4.2]
+
+### Dependencies
+
+- Upgraded to `fs@2.7.1`
+
+## [2.4.1]
+
+### Dependencies
+
+- Upgraded to `fs@2.7.0`
+
+## [2.4.0]
+
+- [`9b29b601`](https://github.com/tauri-apps/plugins-workspace/commit/9b29b601f387ded1f4adb4386623a3c035a5598c) Update MSRV to 1.90 to match tauri.
+- [`a87a3c7d`](https://github.com/tauri-apps/plugins-workspace/commit/a87a3c7d4491bf25589a0b24c285fcd5df3d6337) Update documentation.
+
+### Dependencies
+
+- Upgraded to `fs@2.6.0`
+
+## [2.3.8]
+
+- [`f8053e65`](https://github.com/tauri-apps/plugins-workspace/commit/f8053e659e4ccd85c1f52833411ff8417cbc5e69) ([#3527](https://github.com/tauri-apps/plugins-workspace/pull/3527) by [@Legend-Master](https://github.com/tauri-apps/plugins-workspace/../../Legend-Master)) Documented Cargo feature flags in each plugin's crate-level documentation.
+
+### Dependencies
+
+- Upgraded to `fs@2.5.2`
+
+## \[2.3.7]
+
+### Dependencies
+
+- Upgraded to `fs@2.5.1`
+
+## \[2.3.6]
+
+### Dependencies
+
+- Upgraded to `fs@2.5.0`
+
 ## \[2.3.5]
 
 ### Dependencies

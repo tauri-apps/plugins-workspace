@@ -5,7 +5,7 @@
   import { arrayBufferToBase64 } from '../lib/utils'
   import { onDestroy, onMount } from 'svelte'
 
-  const { onMessage, insecureRenderHtml } = $props()
+  const { onMessage } = $props()
 
   let path = $state('')
   let img
@@ -17,7 +17,7 @@
   let watchRecursive = $state(false)
   /** @type {fs.BaseDirectory | undefined} */
   let baseDir = $state()
-  let unwatchFn
+  let watcher
   let unwatchPath = ''
   let isMobile = $state(false)
 
@@ -118,12 +118,12 @@
                   new Uint8Array(response),
                   function (base64) {
                     const src = 'data:image/png;base64,' + base64
-                    insecureRenderHtml('<img src="' + src + '"></img>')
+                    onMessage('<img src="' + src + '"></img>')
                   }
                 )
               } else {
                 const value = String.fromCharCode.apply(null, response)
-                insecureRenderHtml(
+                onMessage(
                   '<textarea id="file-response"></textarea><button id="file-save">Save</button>'
                 )
                 setTimeout(() => {
@@ -161,15 +161,15 @@
       }
       if (options.delayMs === 0) {
         fs.watchImmediate(watchPath, onMessage, options)
-          .then((fn) => {
-            unwatchFn = fn
+          .then((w) => {
+            watcher = w
             unwatchPath = watchPath
           })
           .catch(onMessage)
       } else {
         fs.watch(watchPath, onMessage, options)
-          .then((fn) => {
-            unwatchFn = fn
+          .then((w) => {
+            watcher = w
             unwatchPath = watchPath
           })
           .catch(onMessage)
@@ -178,11 +178,11 @@
   }
 
   function unwatch() {
-    if (unwatchFn) {
+    if (watcher) {
       onMessage(`Stopped watching ${unwatchPath} for changes`)
-      unwatchFn()
+      watcher.close()
     }
-    unwatchFn = undefined
+    watcher = undefined
     unwatchPath = undefined
   }
 
@@ -190,8 +190,8 @@
     if (file) {
       file.close()
     }
-    if (unwatchFn) {
-      unwatchFn()
+    if (watcher) {
+      watcher.close()
     }
   })
 </script>
