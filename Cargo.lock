@@ -8009,7 +8009,6 @@ dependencies = [
  "serde",
  "serde_json",
  "tauri",
- "tauri-build",
  "tauri-plugin-updater",
  "time",
  "tiny_http",

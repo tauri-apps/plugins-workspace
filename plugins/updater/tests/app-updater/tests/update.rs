@@ -10,15 +10,19 @@ use std::{
     fs::File,
     path::{Path, PathBuf},
     process::{Command, Stdio},
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, OnceLock},
 };
 
 use serde::Serialize;
 use tauri::utils::config::{Updater, V1Compatible};
 
-/// Every test here drives `cargo tauri build` against the same crate and target directory, and
+/// Every test here bundles the same app into the same target directory, and
 /// binds a fixed port, so they cannot overlap.
 static BUILD_LOCK: Mutex<()> = Mutex::new(());
+static APP_BUILT: OnceLock<()> = OnceLock::new();
+
+const VERSION_RESOURCE: &str = "app-updater-version";
+const UPDATER_CONFIG: &str = "APP_UPDATER_CONFIG";
 
 const UPDATER_PRIVATE_KEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHJzaWduIGVuY3J5cHRlZCBzZWNyZXQga2V5ClJXUlRZMEl5TlFOMFpXYzJFOUdjeHJEVXY4WE1TMUxGNDJVUjNrMmk1WlR3UVJVUWwva0FBQkFBQUFBQUFBQUFBQUlBQUFBQUpVK3ZkM3R3eWhyN3hiUXhQb2hvWFVzUW9FbEs3NlNWYjVkK1F2VGFRU1FEaGxuRUtlell5U0gxYS9DbVRrS0YyZVJGblhjeXJibmpZeGJjS0ZKSUYwYndYc2FCNXpHalM3MHcrODMwN3kwUG9SOWpFNVhCSUd6L0E4TGRUT096TEtLR1JwT1JEVFU9Cg==";
 const UPDATED_EXIT_CODE: i32 = 0;
@@ -77,10 +81,6 @@ impl Drop for UpdaterServer {
 struct Config {
     version: &'static str,
     bundle: BundleConfig,
-    /// Merged into `plugins` of the app's `tauri.conf.json`. Only set by the signed version
-    /// tests, which need to flip `requireSignedVersion` and point at their own server.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    plugins: Option<serde_json::Value>,
 }
 
 #[derive(Serialize)]
@@ -107,12 +107,28 @@ struct Update {
     platforms: HashMap<String, PlatformUpdate>,
 }
 
-fn build_app(cwd: &Path, config: &Config, target: Option<BundleTarget>) {
+fn bundle_app(cwd: &Path, root_dir: &Path, config: &Config, target: BundleTarget) {
+    APP_BUILT.get_or_init(|| {
+        let status = Command::new("cargo")
+            .args(["tauri", "build", "--no-bundle", "--verbose"])
+            .current_dir(cwd)
+            .status()
+            .expect("failed to run Tauri CLI to build app");
+        assert!(status.success(), "failed to build app: {status}");
+    });
+
+    // The installed app reads its version from this resource when it starts.
+    let version_path = root_dir.join("target/release/bundle-version");
+    std::fs::write(&version_path, config.version).expect("failed to write bundle version");
+    let mut config = serde_json::to_value(config).unwrap();
+    config["bundle"]["resources"] =
+        serde_json::json!({ (version_path.to_str().unwrap()): VERSION_RESOURCE });
+
     let mut command = Command::new("cargo");
     command
-        .args(["tauri", "build", "--verbose"])
+        .args(["tauri", "bundle", "--verbose", "--bundles", target.name()])
         .arg("--config")
-        .arg(serde_json::to_string(config).unwrap())
+        .arg(config.to_string())
         .env("TAURI_SIGNING_PRIVATE_KEY", UPDATER_PRIVATE_KEY)
         .env("TAURI_SIGNING_PRIVATE_KEY_PASSWORD", "")
         .current_dir(cwd);
@@ -122,12 +138,6 @@ fn build_app(cwd: &Path, config: &Config, target: Option<BundleTarget>) {
     // AppImage, so skip it.
     #[cfg(target_os = "linux")]
     command.env("NO_STRIP", "1");
-
-    if let Some(target) = target {
-        command.arg("--bundles").arg(target.name());
-    } else {
-        command.arg("--no-bundle");
-    }
 
     let status = command
         .status()
@@ -165,7 +175,7 @@ impl BundleTarget {
 
 #[cfg(target_os = "linux")]
 impl BundleTarget {
-    /// Where `cargo tauri build --bundles <name>` leaves the bundle of the given app version.
+    /// Where `cargo tauri bundle --bundles <name>` leaves the bundle of the given app version.
     fn bundle_path(self, root_dir: &Path, version: &str) -> PathBuf {
         root_dir.join(match self {
             Self::AppImage => {
@@ -326,7 +336,7 @@ impl Default for BundleTarget {
 ///
 /// Every bundler wipes its output before writing — the AppImage one removes `bundle/appimage`
 /// entirely, the macOS one the `.app` — so the app built for the initial version only survives
-/// until the next `build_app` call. On Linux and macOS the update is also installed over the very
+/// until the next `bundle_app` call. On Linux and macOS the update is also installed over the very
 /// bundle being run, which would otherwise leave a 1.0.0 app behind in the bundler output.
 ///
 /// Windows runs a copy of the executable `cargo build` leaves in `target/release`, patched with the
@@ -654,7 +664,6 @@ fn update_app() {
                 create_updater_artifacts: Updater::Bool(true),
                 linux: None,
             },
-            plugins: None,
         },
         Config {
             version: "1.0.0",
@@ -662,7 +671,6 @@ fn update_app() {
                 create_updater_artifacts: Updater::String(V1Compatible::V1Compatible),
                 linux: None,
             },
-            plugins: None,
         },
     ] {
         let cases = test_cases(&root_dir, "1.0.0", target.clone());
@@ -719,7 +727,6 @@ fn update_linux_package(bundle_target: BundleTarget) {
             create_updater_artifacts: Updater::Bool(true),
             linux: rpm_self_provides(bundle_target),
         },
-        plugins: None,
     };
     let cases = package_test_cases(&root_dir, "1.0.0", target.clone(), bundle_target);
     run_update_cases(&manifest_dir, &root_dir, &target, config, cases);
@@ -754,7 +761,7 @@ fn run_update_cases(
     for (bundle_target, out_bundle_path, update_platform, status_checks) in cases {
         // bundle app update
         config.version = "1.0.0";
-        build_app(manifest_dir, &config, Some(bundle_target));
+        bundle_app(manifest_dir, root_dir, &config, bundle_target);
 
         let bundle_updater_ext = if v1_compatible {
             out_bundle_path
@@ -791,19 +798,12 @@ fn run_update_cases(
         // start the updater server, shut down at the end of the iteration even if a case panics
         let _server = serve_update(update_platform, signature, updater_path);
 
-        config.version = "0.1.0";
-
-        // bundle initial app version; Linux and macOS run the bundle itself, so it cannot be
-        // skipped there
-        build_app(
-            manifest_dir,
-            &config,
-            if cfg!(windows) {
-                None
-            } else {
-                Some(bundle_target)
-            },
-        );
+        // Linux and macOS run the initial app from a bundle.
+        #[cfg(not(windows))]
+        {
+            config.version = "0.1.0";
+            bundle_app(manifest_dir, root_dir, &config, bundle_target);
+        }
 
         let app_path = stage_app_under_test(root_dir, target, bundle_target);
 
@@ -924,9 +924,8 @@ fn build_and_serve_macos_update(manifest_dir: &Path, root_dir: &Path) -> (Update
             create_updater_artifacts: Updater::Bool(true),
             linux: None,
         },
-        plugins: None,
     };
-    build_app(manifest_dir, &config, Some(BundleTarget::App));
+    bundle_app(manifest_dir, root_dir, &config, BundleTarget::App);
 
     let bundle_path = root_dir.join("target/release/bundle/macos/app-updater.app");
     let signature = std::fs::read_to_string(bundle_path.with_extension("app.tar.gz.sig"))
@@ -938,7 +937,7 @@ fn build_and_serve_macos_update(manifest_dir: &Path, root_dir: &Path) -> (Update
     let server = serve_update(Some(target), signature, updater_path);
 
     config.version = "0.1.0";
-    build_app(manifest_dir, &config, Some(BundleTarget::App));
+    bundle_app(manifest_dir, root_dir, &config, BundleTarget::App);
 
     (server, bundle_path)
 }
@@ -1111,19 +1110,7 @@ fn app_binary(root_dir: &Path) -> PathBuf {
     })
 }
 
-/// How the app under test has to be built for an install to stay contained.
-///
-/// Windows and Linux install over the executable itself, so a bare `cargo build` is enough there.
-/// macOS replaces the whole `.app` the running executable sits in, and for an executable that is
-/// not in one the updater falls back to the directory merely holding it — `target/release`, which
-/// is also where the bundle being served and the build cache live. So macOS bundles the app and
-/// runs it out of a staged copy of that `.app`, which the install is welcome to replace.
-#[cfg(target_os = "macos")]
-const APP_UNDER_TEST_BUNDLE: Option<BundleTarget> = Some(BundleTarget::App);
-#[cfg(not(target_os = "macos"))]
-const APP_UNDER_TEST_BUNDLE: Option<BundleTarget> = None;
-
-/// Where `build_app` leaves the app under test.
+/// macOS needs a full `.app` because the updater replaces the directory containing the app.
 fn built_app(root_dir: &Path) -> PathBuf {
     #[cfg(target_os = "macos")]
     return root_dir.join("target/release/bundle/macos/app-updater.app");
@@ -1136,7 +1123,9 @@ fn staged_app(root_dir: &Path) -> PathBuf {
     #[cfg(target_os = "macos")]
     return root_dir.join("target/release/app-under-test-signed/app-updater.app");
     #[cfg(not(target_os = "macos"))]
-    return app_binary(root_dir);
+    return root_dir
+        .join("target/release/app-under-test-signed")
+        .join(app_binary(root_dir).file_name().unwrap());
 }
 
 /// The executable to launch inside the staged app.
@@ -1167,7 +1156,7 @@ fn restore_app(root_dir: &Path, pristine: &Path) {
 /// A case that clears the version check goes on to actually install, and installing means writing
 /// over what the app runs from. Every case therefore has to start from an untouched copy, or the
 /// first one that passes leaves the update behind as the app.
-fn run_app(root_dir: &Path, pristine: &Path) -> String {
+fn run_app(root_dir: &Path, pristine: &Path, require_signed_version: bool) -> String {
     restore_app(root_dir, pristine);
     let binary = staged_binary(root_dir);
 
@@ -1181,7 +1170,14 @@ fn run_app(root_dir: &Path, pristine: &Path) -> String {
         Command::new(&binary)
     };
 
-    let output = command.output().expect("failed to run app");
+    let config = serde_json::json!({
+        "endpoints": [format!("http://localhost:{SIGNED_VERSION_PORT}")],
+        "requireSignedVersion": require_signed_version,
+    });
+    let output = command
+        .env(UPDATER_CONFIG, config.to_string())
+        .output()
+        .expect("failed to run app");
     String::from_utf8_lossy(&output.stdout).into_owned()
 }
 
@@ -1205,17 +1201,17 @@ fn update_validates_signed_version() {
 
     // bundle the release the endpoint will point at; the CLI records 1.0.0 in its signature
     let bundle_target = BundleTarget::default();
-    build_app(
+    bundle_app(
         &manifest_dir,
+        &root_dir,
         &Config {
             version: "1.0.0",
             bundle: BundleConfig {
                 create_updater_artifacts: Updater::Bool(true),
                 linux: None,
             },
-            plugins: None,
         },
-        Some(bundle_target),
+        bundle_target,
     );
 
     let out_bundle_path = test_cases(&root_dir, "1.0.0", target.clone())
@@ -1296,35 +1292,27 @@ fn update_validates_signed_version() {
         _ => (),
     });
 
-    // `requireSignedVersion` is baked in by `generate_context!`, so each value needs its own build
-    let pristine = root_dir.join("target/release/app-updater.pristine");
-    let build = |require_signed_version: bool| {
-        build_app(
-            &manifest_dir,
-            &Config {
-                version: "0.1.0",
-                bundle: BundleConfig {
-                    create_updater_artifacts: Updater::Bool(true),
-                    linux: None,
-                },
-                plugins: Some(serde_json::json!({
-                    "updater": {
-                        "endpoints": [format!("http://localhost:{SIGNED_VERSION_PORT}")],
-                        "requireSignedVersion": require_signed_version,
-                    }
-                })),
+    #[cfg(target_os = "macos")]
+    bundle_app(
+        &manifest_dir,
+        &root_dir,
+        &Config {
+            version: "0.1.0",
+            bundle: BundleConfig {
+                create_updater_artifacts: Updater::Bool(true),
+                linux: None,
             },
-            APP_UNDER_TEST_BUNDLE,
-        );
-        let _ = std::fs::remove_dir_all(&pristine);
-        let _ = std::fs::remove_file(&pristine);
-        copy_recursively(&built_app(&root_dir), &pristine)
-            .expect("failed to keep a pristine copy of the app");
-    };
+        },
+        BundleTarget::App,
+    );
+    let pristine = built_app(&root_dir);
 
-    let check = |announced: &str, expected: Option<&str>, unexpected: Option<&str>| {
+    let check = |require_signed_version,
+                 announced: &str,
+                 expected: Option<&str>,
+                 unexpected: Option<&str>| {
         served.lock().unwrap().version = announced.to_string();
-        let output = run_app(&root_dir, &pristine);
+        let output = run_app(&root_dir, &pristine, require_signed_version);
 
         if let Some(expected) = expected {
             assert!(
@@ -1340,20 +1328,14 @@ fn update_validates_signed_version() {
         }
     };
 
-    build(true);
-
     // the rollback this exists to stop: a 1.0.0 release dressed up as a newer one
-    check("1.5.0", Some(MISMATCH_ERROR), None);
+    check(true, "1.5.0", Some(MISMATCH_ERROR), None);
     // the announced version is what the artifact was signed for, so it must go through
-    check("1.0.0", None, Some(MISMATCH_ERROR));
-
-    build(false);
+    check(true, "1.0.0", None, Some(MISMATCH_ERROR));
 
     // a signature that names a version is held to it whether or not the option is on
-    check("1.5.0", Some(MISMATCH_ERROR), None);
+    check(false, "1.5.0", Some(MISMATCH_ERROR), None);
 
     // leave the 0.1.0 app behind rather than whichever update was installed last
     restore_app(&root_dir, &pristine);
-    let _ = std::fs::remove_dir_all(&pristine);
-    let _ = std::fs::remove_file(&pristine);
 }
