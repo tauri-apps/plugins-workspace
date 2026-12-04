@@ -8,9 +8,7 @@ use crate::Tray;
 use serde_repr::Deserialize_repr;
 #[cfg(feature = "tray-icon")]
 use tauri::Manager;
-#[cfg(feature = "tray-icon")]
-use tauri::Monitor;
-use tauri::{PhysicalPosition, PhysicalSize, Result, Runtime, WebviewWindow, Window};
+use tauri::{Monitor, PhysicalPosition, PhysicalSize, Result, Runtime, WebviewWindow, Window};
 
 /// Well known window positions.
 ///
@@ -95,24 +93,20 @@ impl<R: Runtime> WindowExt for Window<R> {
     #[cfg(feature = "tray-icon")]
     fn move_window_constrained(&self, position: Position) -> Result<()> {
         // Diverge to basic move_window, if the position is not a tray position
-        if !matches!(
-            position,
-            Position::TrayLeft
-                | Position::TrayBottomLeft
-                | Position::TrayRight
-                | Position::TrayBottomRight
-                | Position::TrayCenter
-                | Position::TrayBottomCenter
-        ) {
+        if !is_tray_position(&position) {
             return self.move_window(position);
         }
 
-        let window_position = calculate_position(self, position)?;
-        let monitor = get_monitor_for_tray_icon(self)?;
+        let target = tray_target_monitor(self)?;
+        let window_position = calculate_position(self, position, target.as_ref())?;
+        let monitor = match &target {
+            Some(target) => Some(target.clone()),
+            None => get_monitor_for_tray_icon(self)?,
+        };
         if let Some(monitor) = monitor {
             let monitor_size = monitor.size();
             let monitor_position = monitor.position();
-            let window_size = self.outer_size()?;
+            let window_size = window_size_on(self, target.as_ref())?;
 
             let right_border_monitor = monitor_position.x as f64 + monitor_size.width as f64;
             let left_border_monitor = monitor_position.x as f64;
@@ -140,7 +134,11 @@ impl<R: Runtime> WindowExt for Window<R> {
                 window_position.y as f64
             };
 
-            self.set_position(PhysicalPosition::new(constrained_x, constrained_y))?;
+            set_position_on(
+                self,
+                PhysicalPosition::new(constrained_x, constrained_y),
+                target.as_ref(),
+            )?;
         } else {
             // Fallback on non constrained positioning
             self.set_position(window_position)?;
@@ -150,9 +148,31 @@ impl<R: Runtime> WindowExt for Window<R> {
     }
 
     fn move_window(&self, pos: Position) -> Result<()> {
-        let position = calculate_position(self, pos)?;
-        self.set_position(position)
+        #[cfg(feature = "tray-icon")]
+        let target = if is_tray_position(&pos) {
+            tray_target_monitor(self)?
+        } else {
+            None
+        };
+        #[cfg(not(feature = "tray-icon"))]
+        let target = None;
+
+        let position = calculate_position(self, pos, target.as_ref())?;
+        set_position_on(self, position.cast(), target.as_ref())
     }
+}
+
+#[cfg(feature = "tray-icon")]
+fn is_tray_position(position: &Position) -> bool {
+    matches!(
+        position,
+        Position::TrayLeft
+            | Position::TrayBottomLeft
+            | Position::TrayRight
+            | Position::TrayBottomRight
+            | Position::TrayCenter
+            | Position::TrayBottomCenter
+    )
 }
 
 #[cfg(feature = "tray-icon")]
@@ -169,11 +189,157 @@ fn get_monitor_for_tray_icon<R: Runtime>(window: &Window<R>) -> Result<Option<Mo
     window.monitor_from_point(tray_position.x, tray_position.y)
 }
 
+/// The monitor a tray-relative position targets, when the window has to be sized and moved in
+/// that monitor's units. Only needed on macOS; `None` elsewhere.
+#[cfg(feature = "tray-icon")]
+fn tray_target_monitor<R: Runtime>(_window: &Window<R>) -> Result<Option<Monitor>> {
+    #[cfg(target_os = "macos")]
+    {
+        let Some((tray_position, tray_size)) = *_window.state::<Tray>().0.lock().unwrap() else {
+            return Ok(None);
+        };
+        let monitors = _window.available_monitors()?;
+        let current = _window.current_monitor()?;
+        let geometries: Vec<_> = monitors
+            .iter()
+            .map(|m| MonitorGeometry {
+                position: *m.position(),
+                size: *m.size(),
+                work_area_top: m.work_area().position.y,
+            })
+            .collect();
+        let current = current.and_then(|current| {
+            monitors.iter().position(|m| {
+                m.position() == current.position()
+                    && m.size() == current.size()
+                    && m.scale_factor() == current.scale_factor()
+            })
+        });
+        let index = macos_tray_monitor(&geometries, tray_position, tray_size, current);
+        Ok(index.and_then(|index| monitors.into_iter().nth(index)))
+    }
+    #[cfg(not(target_os = "macos"))]
+    Ok(None)
+}
+
+/// A monitor's physical rect and the top of its work area, as tao reports them.
+#[cfg(all(feature = "tray-icon", target_os = "macos"))]
+struct MonitorGeometry {
+    position: PhysicalPosition<i32>,
+    size: PhysicalSize<u32>,
+    work_area_top: i32,
+}
+
+/// Finds the monitor the tray icon is on, as an index into `monitors`.
+///
+/// On macOS, tao gives each monitor a physical rect at that monitor's own scale (its origin in
+/// points times its scale factor), and the tray icon's rect is in the same per-monitor units.
+/// With monitors of different scales these rects can overlap, so one tray position can fall
+/// inside two of them. `monitor_from_point` can't be used either: on macOS it compares the point
+/// against the display bounds in points.
+///
+/// The tray icon sits in its screen's menu bar, so when the position matches more than one
+/// monitor, prefer the ones whose top edge is at the icon's top, then the one whose menu bar
+/// (from the top of the monitor to the top of its work area) is as tall as the icon. If that
+/// does not settle it, for example with a hidden menu bar, prefer `current`, the monitor the
+/// window is on. Returns `None` when nothing fits.
+#[cfg(all(feature = "tray-icon", target_os = "macos"))]
+fn macos_tray_monitor(
+    monitors: &[MonitorGeometry],
+    tray_position: PhysicalPosition<f64>,
+    tray_size: PhysicalSize<f64>,
+    current: Option<usize>,
+) -> Option<usize> {
+    let candidates: Vec<usize> = monitors
+        .iter()
+        .enumerate()
+        .filter(|(_, m)| {
+            let (x, y) = (m.position.x as f64, m.position.y as f64);
+            tray_position.x >= x
+                && tray_position.x < x + m.size.width as f64
+                && tray_position.y >= y
+                && tray_position.y < y + m.size.height as f64
+        })
+        .map(|(i, _)| i)
+        .collect();
+
+    if let [index] = candidates[..] {
+        return Some(index);
+    }
+
+    let at_top: Vec<usize> = candidates
+        .iter()
+        .copied()
+        .filter(|&i| monitors[i].position.y as f64 == tray_position.y)
+        .collect();
+    let candidates = if at_top.is_empty() {
+        candidates
+    } else {
+        at_top
+    };
+    if let [index] = candidates[..] {
+        return Some(index);
+    }
+
+    let mut by_menu_bar = candidates.iter().copied().filter(|&i| {
+        let m = &monitors[i];
+        (m.work_area_top - m.position.y) as f64 == tray_size.height
+    });
+    match (by_menu_bar.next(), by_menu_bar.next()) {
+        (Some(index), None) => Some(index),
+        _ => current.filter(|current| candidates.contains(current)),
+    }
+}
+
+/// The window's outer size once it sits on `monitor`.
+///
+/// On macOS a window keeps its size in points when it moves to another monitor, so its physical
+/// size changes with the scale factor. Positions on the tray's monitor must use the size the
+/// window will have there, not the size it has where it is now.
+fn window_size_on<R: Runtime>(
+    window: &Window<R>,
+    _monitor: Option<&Monitor>,
+) -> Result<PhysicalSize<u32>> {
+    let size = window.outer_size()?;
+    #[cfg(target_os = "macos")]
+    if let Some(monitor) = _monitor {
+        let current_scale = window.scale_factor()?;
+        let target_scale = monitor.scale_factor();
+        if current_scale != target_scale {
+            return Ok(size
+                .to_logical::<f64>(current_scale)
+                .to_physical(target_scale));
+        }
+    }
+    Ok(size)
+}
+
+/// Moves the window to `position`, given in the physical units of `monitor`.
+///
+/// On macOS tao converts a physical position to points with the window's current scale factor.
+/// When the target is on a monitor with another scale, the window lands in the wrong place, often
+/// on the wrong monitor. Convert with the target monitor's scale instead and pass points.
+fn set_position_on<R: Runtime>(
+    window: &Window<R>,
+    position: PhysicalPosition<f64>,
+    _monitor: Option<&Monitor>,
+) -> Result<()> {
+    #[cfg(target_os = "macos")]
+    if let Some(monitor) = _monitor {
+        return window.set_position(position.to_logical::<f64>(monitor.scale_factor()));
+    }
+    window.set_position(position)
+}
+
 /// Calculate the top-left position of the window based on the given
 /// [`Position`].
+///
+/// `tray_monitor` is the monitor the tray icon is on, used to size the window for the
+/// tray-relative positions.
 fn calculate_position<R: Runtime>(
     window: &Window<R>,
     pos: Position,
+    tray_monitor: Option<&Monitor>,
 ) -> Result<PhysicalPosition<i32>> {
     use Position::*;
 
@@ -187,9 +353,14 @@ fn calculate_position<R: Runtime>(
         width: screen.size().width as i32,
         height: screen.size().height as i32,
     };
+    let outer_size = window_size_on(window, tray_monitor)?;
+    // The tray icon sits at the top of its monitor, which is not at y = 0 when that monitor is
+    // below another one.
+    #[cfg(all(feature = "tray-icon", target_os = "macos"))]
+    let tray_monitor_top = tray_monitor.map_or(0, |m| m.position().y);
     let window_size = PhysicalSize::<i32> {
-        width: window.outer_size()?.width as i32,
-        height: window.outer_size()?.height as i32,
+        width: outer_size.width as i32,
+        height: outer_size.height as i32,
     };
     #[cfg(feature = "tray-icon")]
     let (tray_position, tray_size) = window
@@ -248,7 +419,7 @@ fn calculate_position<R: Runtime>(
                 let y = if y < 0 { tray_y + _tray_height } else { y };
 
                 #[cfg(target_os = "macos")]
-                let y = if y < 0 { tray_y } else { y };
+                let y = if y < tray_monitor_top { tray_y } else { y };
 
                 PhysicalPosition { x: tray_x, y }
             } else {
@@ -281,7 +452,7 @@ fn calculate_position<R: Runtime>(
                 let y = if y < 0 { tray_y + _tray_height } else { y };
 
                 #[cfg(target_os = "macos")]
-                let y = if y < 0 { tray_y } else { y };
+                let y = if y < tray_monitor_top { tray_y } else { y };
 
                 PhysicalPosition {
                     x: tray_x + tray_width,
@@ -318,7 +489,7 @@ fn calculate_position<R: Runtime>(
                 let y = if y < 0 { tray_y + _tray_height } else { y };
 
                 #[cfg(target_os = "macos")]
-                let y = if y < 0 { tray_y } else { y };
+                let y = if y < tray_monitor_top { tray_y } else { y };
 
                 PhysicalPosition { x, y }
             } else {
@@ -343,4 +514,111 @@ fn calculate_position<R: Runtime>(
     };
 
     Ok(physical_pos)
+}
+
+#[cfg(all(test, feature = "tray-icon", target_os = "macos"))]
+mod tests {
+    use super::*;
+
+    // A Retina display (scale 2) at the origin with a 1x display to its right, as tao reports
+    // them. In physical units their rects overlap from x = 1728 to x = 3456.
+    fn monitors(retina_menu_bar: i32, external_menu_bar: i32) -> [MonitorGeometry; 2] {
+        [
+            MonitorGeometry {
+                position: PhysicalPosition::new(0, 0),
+                size: PhysicalSize::new(3456, 2234),
+                work_area_top: retina_menu_bar,
+            },
+            MonitorGeometry {
+                position: PhysicalPosition::new(1728, 0),
+                size: PhysicalSize::new(1920, 1080),
+                work_area_top: external_menu_bar,
+            },
+        ]
+    }
+
+    fn tray_on(
+        monitors: &[MonitorGeometry],
+        x: f64,
+        (width, height): (f64, f64),
+        current: Option<usize>,
+    ) -> Option<usize> {
+        macos_tray_monitor(
+            monitors,
+            PhysicalPosition::new(x, 0.0),
+            PhysicalSize::new(width, height),
+            current,
+        )
+    }
+
+    const RETINA_ICON: (f64, f64) = (76.0, 66.0);
+    const EXTERNAL_ICON: (f64, f64) = (38.0, 30.0);
+
+    #[test]
+    fn tray_inside_one_monitor() {
+        let monitors = monitors(66, 30);
+        assert_eq!(tray_on(&monitors, 500.0, RETINA_ICON, Some(1)), Some(0));
+        assert_eq!(tray_on(&monitors, 3610.0, EXTERNAL_ICON, Some(0)), Some(1));
+    }
+
+    #[test]
+    fn overlapping_monitors_are_told_apart_by_the_menu_bar() {
+        let monitors = monitors(66, 30);
+        // Point 1061 on the Retina display, window on either monitor.
+        assert_eq!(tray_on(&monitors, 2122.0, RETINA_ICON, Some(1)), Some(0));
+        assert_eq!(tray_on(&monitors, 2122.0, RETINA_ICON, Some(0)), Some(0));
+        // Point 2979 on the 1x display.
+        assert_eq!(tray_on(&monitors, 2979.0, EXTERNAL_ICON, Some(0)), Some(1));
+        assert_eq!(tray_on(&monitors, 2979.0, EXTERNAL_ICON, Some(1)), Some(1));
+    }
+
+    #[test]
+    fn falls_back_to_the_window_monitor() {
+        // A hidden menu bar leaves no gap above the work area.
+        let hidden = monitors(0, 0);
+        assert_eq!(tray_on(&hidden, 2122.0, RETINA_ICON, Some(0)), Some(0));
+        assert_eq!(tray_on(&hidden, 2122.0, RETINA_ICON, Some(1)), Some(1));
+        assert_eq!(tray_on(&hidden, 2122.0, RETINA_ICON, None), None);
+        // Both menu bars match the icon.
+        assert_eq!(
+            tray_on(&monitors(30, 30), 2122.0, EXTERNAL_ICON, Some(1)),
+            Some(1)
+        );
+    }
+
+    #[test]
+    fn stacked_monitors_are_told_apart_by_the_top_edge() {
+        // The 1x display below the Retina one, its top at 1117 points. Physical y 1117 is also
+        // inside the Retina rect. Hidden menu bars, so only the top edge can decide.
+        let stacked = [
+            MonitorGeometry {
+                position: PhysicalPosition::new(0, 0),
+                size: PhysicalSize::new(3456, 2234),
+                work_area_top: 0,
+            },
+            MonitorGeometry {
+                position: PhysicalPosition::new(0, 1117),
+                size: PhysicalSize::new(1920, 1080),
+                work_area_top: 1117,
+            },
+        ];
+        let tray = |x: f64, y: f64, size: (f64, f64)| {
+            macos_tray_monitor(
+                &stacked,
+                PhysicalPosition::new(x, y),
+                PhysicalSize::new(size.0, size.1),
+                Some(0),
+            )
+        };
+        assert_eq!(tray(1500.0, 1117.0, EXTERNAL_ICON), Some(1));
+        assert_eq!(tray(1500.0, 0.0, RETINA_ICON), Some(0));
+    }
+
+    #[test]
+    fn outside_every_monitor() {
+        assert_eq!(
+            tray_on(&monitors(66, 30), 5000.0, EXTERNAL_ICON, Some(0)),
+            None
+        );
+    }
 }
