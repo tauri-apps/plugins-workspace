@@ -1379,6 +1379,12 @@ impl Update {
         install_cmd: &str,
         install_arg: &str,
     ) -> Result<()> {
+        // Don't ask for credentials to run a command that isn't installed
+        if std::env::var_os("PATH").is_some_and(|path| !Self::is_executable_in(install_cmd, &path))
+        {
+            return Err(Error::PackageManagerNotFound(install_cmd.to_string()));
+        }
+
         // 1. First try using pkexec (graphical sudo prompt)
         if let Ok(status) = std::process::Command::new("pkexec")
             .arg(install_cmd)
@@ -1412,6 +1418,17 @@ impl Update {
         } else {
             Err(Error::PackageInstallFailed)
         }
+    }
+
+    /// Whether `command` is an executable file in one of the directories of `path`.
+    fn is_executable_in(command: &str, path: &std::ffi::OsStr) -> bool {
+        use std::os::unix::fs::PermissionsExt;
+
+        std::env::split_paths(path).any(|dir| {
+            std::fs::metadata(dir.join(command)).is_ok_and(|metadata| {
+                metadata.is_file() && metadata.permissions().mode() & 0o111 != 0
+            })
+        })
     }
 
     fn get_password_graphically(&self) -> Result<String> {
@@ -2409,6 +2426,38 @@ mod offline_tests {
             std::fs::metadata(&appimage).unwrap().permissions().mode() & 0o777,
             0o755
         );
+    }
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn package_install_fails_before_prompting_when_the_package_manager_is_missing() {
+        let (dir, _appimage, update) = appimage_update();
+        let package = dir.path().join("package.deb");
+        std::fs::write(&package, b"package").unwrap();
+        assert!(matches!(
+            update.try_install_with_privileges(&package, "tauri-test-missing-command", "-i"),
+            Err(Error::PackageManagerNotFound(command)) if command == "tauri-test-missing-command"
+        ));
+    }
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn finds_executables_in_the_given_directories() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = tempfile::tempdir().unwrap();
+        let executable = dir.path().join("dpkg");
+        std::fs::write(&executable, b"#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let plain_file = dir.path().join("rpm");
+        std::fs::write(&plain_file, b"not executable").unwrap();
+        std::fs::set_permissions(&plain_file, std::fs::Permissions::from_mode(0o644)).unwrap();
+
+        let other_dir = tempfile::tempdir().unwrap();
+        let path = std::env::join_paths([other_dir.path(), dir.path()]).unwrap();
+        assert!(Update::is_executable_in("dpkg", &path));
+        assert!(!Update::is_executable_in("rpm", &path));
+        assert!(!Update::is_executable_in("zypper", &path));
     }
 
     #[test]
