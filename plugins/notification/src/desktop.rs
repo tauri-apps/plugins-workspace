@@ -20,6 +20,35 @@ use crate::{ActionPerformed, ActionType, NotificationBuilder};
 /// The event of the JavaScript `onAction` listeners.
 const ACTION_PERFORMED: &str = "actionPerformed";
 
+/// Whether the running executable lives inside a macOS `.app` bundle.
+///
+/// `UNUserNotificationCenter` needs a bundle registered with LaunchServices.
+/// The bare binary `tauri dev` runs embeds a bundle identifier, but it is not a
+/// bundle, so asking for its notification center raises an Objective-C
+/// exception that Rust cannot catch. Keep the legacy always-granted behavior
+/// there and only consult the real authorization state for packaged apps.
+#[cfg(target_os = "macos")]
+fn runs_in_app_bundle() -> bool {
+    std::env::current_exe()
+        .map(|exe| exe.to_string_lossy().contains(".app/Contents/MacOS/"))
+        .unwrap_or(false)
+}
+
+/// Map the macOS authorization status onto the cross-platform permission state.
+#[cfg(target_os = "macos")]
+fn permission_state_from(status: mac_usernotifications::AuthorizationStatus) -> PermissionState {
+    use mac_usernotifications::AuthorizationStatus;
+
+    match status {
+        AuthorizationStatus::NotDetermined => PermissionState::Prompt,
+        AuthorizationStatus::Denied => PermissionState::Denied,
+        AuthorizationStatus::Authorized
+        | AuthorizationStatus::Provisional
+        | AuthorizationStatus::Ephemeral => PermissionState::Granted,
+        _ => PermissionState::Prompt,
+    }
+}
+
 /// Initializes the desktop implementation of the notification APIs.
 pub fn init<R: Runtime, C: DeserializeOwned>(
     app: &AppHandle<R>,
@@ -192,17 +221,42 @@ impl<R: Runtime> Notification<R> {
 
     /// Requests the permission to send notifications.
     ///
-    /// Desktop applications do not need to ask for this permission,
-    /// so this always resolves to [`PermissionState::Granted`] without prompting the user.
+    /// On Windows and Linux desktop applications do not need to ask for this
+    /// permission, so this resolves to [`PermissionState::Granted`] without
+    /// prompting. On macOS packaged apps it requests `UNUserNotificationCenter`
+    /// authorization, which shows the system prompt the first time and resolves
+    /// to [`PermissionState::Denied`] once the user has disabled notifications.
+    /// Unbundled `tauri dev` binaries keep the previous `Granted` behavior.
     pub fn request_permission(&self) -> crate::Result<PermissionState> {
+        #[cfg(target_os = "macos")]
+        if runs_in_app_bundle() {
+            return match mac_usernotifications::blocking::request_auth() {
+                Ok(true) => Ok(PermissionState::Granted),
+                Ok(false) => Ok(PermissionState::Denied),
+                Err(error) => Err(crate::Error::MacOsPermission(error.to_string())),
+            };
+        }
         Ok(PermissionState::Granted)
     }
 
     /// Checks whether the permission to send notifications was granted.
     ///
-    /// Desktop applications do not need to ask for this permission,
-    /// so this always resolves to [`PermissionState::Granted`].
+    /// On Windows and Linux desktop applications do not need this permission,
+    /// so this resolves to [`PermissionState::Granted`]. On macOS packaged apps
+    /// it reports the `UNUserNotificationCenter` authorization status, which
+    /// lets the app detect a user-disabled notification setting.
+    /// Unbundled `tauri dev` binaries keep the previous `Granted` behavior.
     pub fn permission_state(&self) -> crate::Result<PermissionState> {
+        #[cfg(target_os = "macos")]
+        if runs_in_app_bundle() {
+            match mac_usernotifications::blocking::get_notification_settings() {
+                Ok(settings) => return Ok(permission_state_from(settings.authorization_status)),
+                // The startup init script asks for this before the first paint;
+                // a hard error there would reject a promise nobody handles.
+                // Legacy delivery still works, so fall back to the old state.
+                Err(error) => log::warn!("failed to read macOS notification settings: {error}"),
+            }
+        }
         Ok(PermissionState::Granted)
     }
 
@@ -871,5 +925,36 @@ mod tests {
         }));
         shared.dispatch(imp::performed("tap", &Value::Null));
         assert_eq!(lock(&shared.handlers).len(), 2);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn maps_the_macos_authorization_status() {
+        use mac_usernotifications::AuthorizationStatus as Status;
+
+        assert_eq!(
+            permission_state_from(Status::NotDetermined),
+            PermissionState::Prompt
+        );
+        assert_eq!(
+            permission_state_from(Status::Denied),
+            PermissionState::Denied
+        );
+        assert_eq!(
+            permission_state_from(Status::Authorized),
+            PermissionState::Granted
+        );
+        assert_eq!(
+            permission_state_from(Status::Provisional),
+            PermissionState::Granted
+        );
+        assert_eq!(
+            permission_state_from(Status::Ephemeral),
+            PermissionState::Granted
+        );
+        assert_eq!(
+            permission_state_from(Status::Unknown),
+            PermissionState::Prompt
+        );
     }
 }

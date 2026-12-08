@@ -15,6 +15,10 @@ pub enum Error {
     /// An I/O operation failed, e.g. resolving the path of the running executable on Windows.
     #[error(transparent)]
     Io(#[from] std::io::Error),
+    /// Reading or requesting the macOS notification authorization failed.
+    #[cfg(target_os = "macos")]
+    #[error("macOS notification permission error: {0}")]
+    MacOsPermission(String),
     /// Failed to run a command on the mobile plugin implementation (Kotlin on Android, Swift on iOS).
     ///
     /// Only available on mobile.

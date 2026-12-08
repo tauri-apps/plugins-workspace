@@ -50,6 +50,10 @@ tauri = { workspace = true, features = ["wry"] }
 [target."cfg(any(target_os = \"macos\", windows, target_os = \"linux\", target_os = \"dragonfly\", target_os = \"freebsd\", target_os = \"openbsd\", target_os = \"netbsd\"))".dependencies]
 notify-rust = "4.18"
 
+[target.'cfg(target_os = "macos")'.dependencies]
+# Real notification authorization state on macOS (UNUserNotificationCenter).
+mac-usernotifications = "0.3.1"
+
 [target."cfg(any(target_os = \"linux\", target_os = \"dragonfly\", target_os = \"freebsd\", target_os = \"openbsd\", target_os = \"netbsd\"))".dependencies]
 zbus = "5"
 
