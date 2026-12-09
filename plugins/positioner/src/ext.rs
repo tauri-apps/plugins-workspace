@@ -234,15 +234,16 @@ struct MonitorGeometry {
 ///
 /// On macOS, tao gives each monitor a physical rect at that monitor's own scale (its origin in
 /// points times its scale factor), and the tray icon's rect is in the same per-monitor units.
-/// With monitors of different scales these rects can overlap, so one tray position can fall
-/// inside two of them. `monitor_from_point` can't be used either: on macOS it compares the point
-/// against the display bounds in points.
+/// With monitors of different scales these rects can overlap, so one point can fall inside two
+/// of them. `monitor_from_point` can't be used either: on macOS it compares the point against
+/// the display bounds in points.
 ///
-/// The tray icon sits in its screen's menu bar, so when the position matches more than one
-/// monitor, prefer the ones whose top edge is at the icon's top, then the one whose menu bar
-/// (from the top of the monitor to the top of its work area) is as tall as the icon. If that
-/// does not settle it, for example with a hidden menu bar, prefer `current`, the monitor the
-/// window is on. Returns `None` when nothing fits.
+/// The icon's rect can be taller than the menu bar and start above the top of the screen, so
+/// use its center, which sits in the menu bar. Pick the monitor whose menu bar (from the top of
+/// the monitor to the top of its work area) holds the center, and if several do, the one whose
+/// menu bar center is closest to it. Without a match, for example with a hidden menu bar, pick
+/// among the monitors that hold the center the one whose top edge is closest above it, then
+/// `current`, the monitor the window is on. Returns `None` when nothing fits.
 #[cfg(all(feature = "tray-icon", target_os = "macos"))]
 fn macos_tray_monitor(
     monitors: &[MonitorGeometry],
@@ -250,44 +251,49 @@ fn macos_tray_monitor(
     tray_size: PhysicalSize<f64>,
     current: Option<usize>,
 ) -> Option<usize> {
+    let x = tray_position.x + tray_size.width / 2.0;
+    let y = tray_position.y + tray_size.height / 2.0;
+    let holds = |m: &MonitorGeometry, bottom: f64| {
+        let (left, top) = (m.position.x as f64, m.position.y as f64);
+        x >= left && x < left + m.size.width as f64 && y >= top && y < bottom
+    };
+
+    // The menu bars of overlapping monitors can overlap too. The icon is centered on its own
+    // menu bar, so prefer the menu bar whose center is closest to the icon's.
+    let distance = |m: &MonitorGeometry| (y - (m.position.y + m.work_area_top) as f64 / 2.0).abs();
+    let in_menu_bar: Vec<usize> = monitors
+        .iter()
+        .enumerate()
+        .filter(|(_, m)| holds(m, m.work_area_top as f64))
+        .map(|(i, _)| i)
+        .collect();
+    let closest = in_menu_bar
+        .iter()
+        .map(|&i| distance(&monitors[i]))
+        .fold(f64::INFINITY, f64::min);
+    if let [index] = in_menu_bar
+        .iter()
+        .copied()
+        .filter(|&i| distance(&monitors[i]) == closest)
+        .collect::<Vec<_>>()[..]
+    {
+        return Some(index);
+    }
+
     let candidates: Vec<usize> = monitors
         .iter()
         .enumerate()
-        .filter(|(_, m)| {
-            let (x, y) = (m.position.x as f64, m.position.y as f64);
-            tray_position.x >= x
-                && tray_position.x < x + m.size.width as f64
-                && tray_position.y >= y
-                && tray_position.y < y + m.size.height as f64
-        })
+        .filter(|(_, m)| holds(m, m.position.y as f64 + m.size.height as f64))
         .map(|(i, _)| i)
         .collect();
-
-    if let [index] = candidates[..] {
-        return Some(index);
-    }
-
-    let at_top: Vec<usize> = candidates
-        .iter()
-        .copied()
-        .filter(|&i| monitors[i].position.y as f64 == tray_position.y)
+    let closest_top = candidates.iter().map(|&i| monitors[i].position.y).max()?;
+    let closest: Vec<usize> = candidates
+        .into_iter()
+        .filter(|&i| monitors[i].position.y == closest_top)
         .collect();
-    let candidates = if at_top.is_empty() {
-        candidates
-    } else {
-        at_top
-    };
-    if let [index] = candidates[..] {
-        return Some(index);
-    }
-
-    let mut by_menu_bar = candidates.iter().copied().filter(|&i| {
-        let m = &monitors[i];
-        (m.work_area_top - m.position.y) as f64 == tray_size.height
-    });
-    match (by_menu_bar.next(), by_menu_bar.next()) {
-        (Some(index), None) => Some(index),
-        _ => current.filter(|current| candidates.contains(current)),
+    match closest[..] {
+        [index] => Some(index),
+        _ => current.filter(|current| closest.contains(current)),
     }
 }
 
@@ -520,105 +526,101 @@ fn calculate_position<R: Runtime>(
 mod tests {
     use super::*;
 
-    // A Retina display (scale 2) at the origin with a 1x display to its right, as tao reports
-    // them. In physical units their rects overlap from x = 1728 to x = 3456.
-    fn monitors(retina_menu_bar: i32, external_menu_bar: i32) -> [MonitorGeometry; 2] {
-        [
-            MonitorGeometry {
-                position: PhysicalPosition::new(0, 0),
-                size: PhysicalSize::new(3456, 2234),
-                work_area_top: retina_menu_bar,
-            },
-            MonitorGeometry {
-                position: PhysicalPosition::new(1728, 0),
-                size: PhysicalSize::new(1920, 1080),
-                work_area_top: external_menu_bar,
-            },
-        ]
+    fn monitor(x: i32, y: i32, width: u32, height: u32, menu_bar: i32) -> MonitorGeometry {
+        MonitorGeometry {
+            position: PhysicalPosition::new(x, y),
+            size: PhysicalSize::new(width, height),
+            work_area_top: y + menu_bar,
+        }
     }
 
-    fn tray_on(
+    fn tray(
         monitors: &[MonitorGeometry],
-        x: f64,
-        (width, height): (f64, f64),
+        (x, y, width, height): (f64, f64, f64, f64),
         current: Option<usize>,
     ) -> Option<usize> {
         macos_tray_monitor(
             monitors,
-            PhysicalPosition::new(x, 0.0),
+            PhysicalPosition::new(x, y),
             PhysicalSize::new(width, height),
             current,
         )
     }
 
-    const RETINA_ICON: (f64, f64) = (76.0, 66.0);
-    const EXTERNAL_ICON: (f64, f64) = (38.0, 30.0);
+    // A Retina display (scale 2) at the origin with a 1x display to its right, as tao reports
+    // them. In physical units their rects overlap from x = 1728 to x = 3456.
+    fn side_by_side(retina_menu_bar: i32, external_menu_bar: i32) -> [MonitorGeometry; 2] {
+        [
+            monitor(0, 0, 3456, 2234, retina_menu_bar),
+            monitor(1728, 0, 1920, 1080, external_menu_bar),
+        ]
+    }
 
     #[test]
     fn tray_inside_one_monitor() {
-        let monitors = monitors(66, 30);
-        assert_eq!(tray_on(&monitors, 500.0, RETINA_ICON, Some(1)), Some(0));
-        assert_eq!(tray_on(&monitors, 3610.0, EXTERNAL_ICON, Some(0)), Some(1));
+        let monitors = side_by_side(66, 30);
+        assert_eq!(tray(&monitors, (500.0, 0.0, 76.0, 66.0), Some(1)), Some(0));
+        assert_eq!(tray(&monitors, (3610.0, 0.0, 38.0, 30.0), Some(0)), Some(1));
     }
 
     #[test]
     fn overlapping_monitors_are_told_apart_by_the_menu_bar() {
-        let monitors = monitors(66, 30);
-        // Point 1061 on the Retina display, window on either monitor.
-        assert_eq!(tray_on(&monitors, 2122.0, RETINA_ICON, Some(1)), Some(0));
-        assert_eq!(tray_on(&monitors, 2122.0, RETINA_ICON, Some(0)), Some(0));
-        // Point 2979 on the 1x display.
-        assert_eq!(tray_on(&monitors, 2979.0, EXTERNAL_ICON, Some(0)), Some(1));
-        assert_eq!(tray_on(&monitors, 2979.0, EXTERNAL_ICON, Some(1)), Some(1));
+        let monitors = side_by_side(66, 30);
+        for current in [Some(0), Some(1), None] {
+            // Point 1061 on the Retina display.
+            assert_eq!(tray(&monitors, (2122.0, 0.0, 76.0, 66.0), current), Some(0));
+            // Point 2979 on the 1x display.
+            assert_eq!(tray(&monitors, (2979.0, 0.0, 38.0, 30.0), current), Some(1));
+        }
     }
 
     #[test]
-    fn falls_back_to_the_window_monitor() {
-        // A hidden menu bar leaves no gap above the work area.
-        let hidden = monitors(0, 0);
-        assert_eq!(tray_on(&hidden, 2122.0, RETINA_ICON, Some(0)), Some(0));
-        assert_eq!(tray_on(&hidden, 2122.0, RETINA_ICON, Some(1)), Some(1));
-        assert_eq!(tray_on(&hidden, 2122.0, RETINA_ICON, None), None);
-        // Both menu bars match the icon.
+    fn icon_taller_than_the_menu_bar() {
+        // Retina main at 2056x1329 points with a 37 point menu bar, and a 4K display at 1x to
+        // its right whose top is 669 points higher. The icon rects are taller than the menu bars
+        // and start above the screens.
+        let monitors = [
+            monitor(0, 0, 4112, 2658, 74),
+            monitor(2056, -669, 3840, 2160, 30),
+        ];
+        for current in [Some(0), Some(1), None] {
+            assert_eq!(
+                tray(&monitors, (2568.0, -26.0, 124.0, 130.0), current),
+                Some(0)
+            );
+            assert_eq!(
+                tray(&monitors, (5187.0, -687.0, 61.0, 65.0), current),
+                Some(1)
+            );
+        }
+    }
+
+    #[test]
+    fn hidden_menu_bar_falls_back_to_the_window_monitor() {
+        let hidden = side_by_side(0, 0);
+        assert_eq!(tray(&hidden, (2122.0, 0.0, 76.0, 66.0), Some(0)), Some(0));
+        assert_eq!(tray(&hidden, (2122.0, 0.0, 76.0, 66.0), Some(1)), Some(1));
+        assert_eq!(tray(&hidden, (2122.0, 0.0, 76.0, 66.0), None), None);
+    }
+
+    #[test]
+    fn stacked_monitors_with_a_hidden_menu_bar() {
+        // The 1x display below the Retina one, its top at 1117 points. Its menu bar area is
+        // also inside the Retina rect.
+        let stacked = [
+            monitor(0, 0, 3456, 2234, 0),
+            monitor(0, 1117, 1920, 1080, 0),
+        ];
         assert_eq!(
-            tray_on(&monitors(30, 30), 2122.0, EXTERNAL_ICON, Some(1)),
+            tray(&stacked, (1500.0, 1117.0, 38.0, 30.0), Some(0)),
             Some(1)
         );
-    }
-
-    #[test]
-    fn stacked_monitors_are_told_apart_by_the_top_edge() {
-        // The 1x display below the Retina one, its top at 1117 points. Physical y 1117 is also
-        // inside the Retina rect. Hidden menu bars, so only the top edge can decide.
-        let stacked = [
-            MonitorGeometry {
-                position: PhysicalPosition::new(0, 0),
-                size: PhysicalSize::new(3456, 2234),
-                work_area_top: 0,
-            },
-            MonitorGeometry {
-                position: PhysicalPosition::new(0, 1117),
-                size: PhysicalSize::new(1920, 1080),
-                work_area_top: 1117,
-            },
-        ];
-        let tray = |x: f64, y: f64, size: (f64, f64)| {
-            macos_tray_monitor(
-                &stacked,
-                PhysicalPosition::new(x, y),
-                PhysicalSize::new(size.0, size.1),
-                Some(0),
-            )
-        };
-        assert_eq!(tray(1500.0, 1117.0, EXTERNAL_ICON), Some(1));
-        assert_eq!(tray(1500.0, 0.0, RETINA_ICON), Some(0));
+        assert_eq!(tray(&stacked, (1500.0, 0.0, 76.0, 66.0), Some(1)), Some(0));
     }
 
     #[test]
     fn outside_every_monitor() {
-        assert_eq!(
-            tray_on(&monitors(66, 30), 5000.0, EXTERNAL_ICON, Some(0)),
-            None
-        );
+        let monitors = side_by_side(66, 30);
+        assert_eq!(tray(&monitors, (5000.0, 0.0, 38.0, 30.0), Some(0)), None);
     }
 }
