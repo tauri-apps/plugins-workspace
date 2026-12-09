@@ -97,11 +97,12 @@ impl<R: Runtime> WindowExt for Window<R> {
             return self.move_window(position);
         }
 
-        let target = tray_target_monitor(self)?;
-        let window_position = calculate_position(self, position, target.as_ref())?;
+        let tray = tray_rect(self);
+        let target = tray_target_monitor(self, tray)?;
+        let window_position = calculate_position(self, position, target.as_ref(), tray)?;
         let monitor = match &target {
             Some(target) => Some(target.clone()),
-            None => get_monitor_for_tray_icon(self)?,
+            None => get_monitor_for_tray_icon(self, tray)?,
         };
         if let Some(monitor) = monitor {
             let monitor_size = monitor.size();
@@ -149,17 +150,31 @@ impl<R: Runtime> WindowExt for Window<R> {
 
     fn move_window(&self, pos: Position) -> Result<()> {
         #[cfg(feature = "tray-icon")]
+        let tray = tray_rect(self);
+        #[cfg(not(feature = "tray-icon"))]
+        let tray = None;
+
+        #[cfg(feature = "tray-icon")]
         let target = if is_tray_position(&pos) {
-            tray_target_monitor(self)?
+            tray_target_monitor(self, tray)?
         } else {
             None
         };
         #[cfg(not(feature = "tray-icon"))]
         let target = None;
 
-        let position = calculate_position(self, pos, target.as_ref())?;
+        let position = calculate_position(self, pos, target.as_ref(), tray)?;
         set_position_on(self, position.cast(), target.as_ref())
     }
+}
+
+/// The tray icon's last known position and size, read once per move so that all calculations
+/// use the same rect.
+type TrayRect = Option<(PhysicalPosition<f64>, PhysicalSize<f64>)>;
+
+#[cfg(feature = "tray-icon")]
+fn tray_rect<R: Runtime>(window: &Window<R>) -> TrayRect {
+    *window.state::<Tray>().0.lock().unwrap()
 }
 
 #[cfg(feature = "tray-icon")]
@@ -177,14 +192,11 @@ fn is_tray_position(position: &Position) -> bool {
 
 #[cfg(feature = "tray-icon")]
 /// Retrieve the monitor, where the tray icon is located on.
-fn get_monitor_for_tray_icon<R: Runtime>(window: &Window<R>) -> Result<Option<Monitor>> {
-    let tray_position = window
-        .state::<Tray>()
-        .0
-        .lock()
-        .unwrap()
-        .map(|(pos, _)| pos)
-        .unwrap_or_default();
+fn get_monitor_for_tray_icon<R: Runtime>(
+    window: &Window<R>,
+    tray: TrayRect,
+) -> Result<Option<Monitor>> {
+    let tray_position = tray.map(|(pos, _)| pos).unwrap_or_default();
 
     window.monitor_from_point(tray_position.x, tray_position.y)
 }
@@ -192,10 +204,13 @@ fn get_monitor_for_tray_icon<R: Runtime>(window: &Window<R>) -> Result<Option<Mo
 /// The monitor a tray-relative position targets, when the window has to be sized and moved in
 /// that monitor's units. Only needed on macOS; `None` elsewhere.
 #[cfg(feature = "tray-icon")]
-fn tray_target_monitor<R: Runtime>(_window: &Window<R>) -> Result<Option<Monitor>> {
+fn tray_target_monitor<R: Runtime>(
+    _window: &Window<R>,
+    _tray: TrayRect,
+) -> Result<Option<Monitor>> {
     #[cfg(target_os = "macos")]
     {
-        let Some((tray_position, tray_size)) = *_window.state::<Tray>().0.lock().unwrap() else {
+        let Some((tray_position, tray_size)) = _tray else {
             return Ok(None);
         };
         let monitors = _window.available_monitors()?;
@@ -241,9 +256,13 @@ struct MonitorGeometry {
 /// The icon's rect can be taller than the menu bar and start above the top of the screen, so
 /// use its center, which sits in the menu bar. Pick the monitor whose menu bar (from the top of
 /// the monitor to the top of its work area) holds the center, and if several do, the one whose
-/// menu bar center is closest to it. Without a match, for example with a hidden menu bar, pick
-/// among the monitors that hold the center the one whose top edge is closest above it, then
-/// `current`, the monitor the window is on. Returns `None` when nothing fits.
+/// menu bar center is closest to it. Otherwise, for example with a hidden menu bar or a tie, pick
+/// among the monitors that hold the center the one whose top edge is at the icon's top, then the
+/// one whose top edge is closest above the center, then `current`, the monitor the window is on.
+/// Returns `None` when nothing fits.
+///
+/// This is a heuristic: the tray rect does not say which monitor's scale it uses, so layouts
+/// where two monitors' menu bars overlap in these units can still be told apart wrongly.
 #[cfg(all(feature = "tray-icon", target_os = "macos"))]
 fn macos_tray_monitor(
     monitors: &[MonitorGeometry],
@@ -286,6 +305,14 @@ fn macos_tray_monitor(
         .filter(|(_, m)| holds(m, m.position.y as f64 + m.size.height as f64))
         .map(|(i, _)| i)
         .collect();
+    // The icon usually starts at the top of its monitor.
+    let mut at_top = candidates
+        .iter()
+        .copied()
+        .filter(|&i| monitors[i].position.y as f64 == tray_position.y);
+    if let (Some(index), None) = (at_top.next(), at_top.next()) {
+        return Some(index);
+    }
     let closest_top = candidates.iter().map(|&i| monitors[i].position.y).max()?;
     let closest: Vec<usize> = candidates
         .into_iter()
@@ -341,11 +368,12 @@ fn set_position_on<R: Runtime>(
 /// [`Position`].
 ///
 /// `tray_monitor` is the monitor the tray icon is on, used to size the window for the
-/// tray-relative positions.
+/// tray-relative positions, and `_tray` is the tray icon's rect.
 fn calculate_position<R: Runtime>(
     window: &Window<R>,
     pos: Position,
     tray_monitor: Option<&Monitor>,
+    _tray: TrayRect,
 ) -> Result<PhysicalPosition<i32>> {
     use Position::*;
 
@@ -369,11 +397,7 @@ fn calculate_position<R: Runtime>(
         height: outer_size.height as i32,
     };
     #[cfg(feature = "tray-icon")]
-    let (tray_position, tray_size) = window
-        .state::<Tray>()
-        .0
-        .lock()
-        .unwrap()
+    let (tray_position, tray_size) = _tray
         .map(|(pos, size)| {
             (
                 Some((pos.x as i32, pos.y as i32)),
@@ -616,6 +640,30 @@ mod tests {
             Some(1)
         );
         assert_eq!(tray(&stacked, (1500.0, 0.0, 76.0, 66.0), Some(1)), Some(0));
+    }
+
+    #[test]
+    fn offset_tops_prefer_the_monitor_the_icon_starts_at() {
+        // The 1x display 10 points lower than the Retina one.
+        for (retina, external) in [(0, 0), (66, 30)] {
+            let monitors = [
+                monitor(0, 0, 3456, 2234, retina),
+                monitor(1728, 10, 1920, 1080, external),
+            ];
+            for current in [Some(0), Some(1), None] {
+                assert_eq!(tray(&monitors, (2122.0, 0.0, 76.0, 66.0), current), Some(0));
+                assert_eq!(
+                    tray(&monitors, (2979.0, 10.0, 38.0, 30.0), current),
+                    Some(1)
+                );
+            }
+        }
+        // Menu bars whose centers are at the same height.
+        let monitors = [
+            monitor(0, 0, 3456, 2234, 66),
+            monitor(1728, 18, 1920, 1080, 30),
+        ];
+        assert_eq!(tray(&monitors, (2122.0, 0.0, 76.0, 66.0), Some(1)), Some(0));
     }
 
     #[test]
