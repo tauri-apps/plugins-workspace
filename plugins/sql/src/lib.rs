@@ -21,12 +21,12 @@
 mod commands;
 mod decode;
 mod error;
-#[cfg(feature = "sqlite")]
-mod update_hook;
 mod wrapper;
 
 pub use error::Error;
 pub use wrapper::DbPool;
+#[cfg(feature = "sqlite")]
+pub use wrapper::SqlitePoolWithHook;
 
 use futures_core::future::BoxFuture;
 use serde::{Deserialize, Serialize};
@@ -211,10 +211,8 @@ impl Builder {
                 commands::execute,
                 commands::select,
                 commands::close,
-                #[cfg(feature = "sqlite")]
-                update_hook::setup_update_hook,
-                #[cfg(feature = "sqlite")]
-                update_hook::remove_update_hook,
+                commands::setup_update_hook,
+                commands::remove_update_hook
             ])
             .setup(|app, api| {
                 let config = api.config().clone().unwrap_or_default();

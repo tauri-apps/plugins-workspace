@@ -159,6 +159,87 @@ describePlugin('sql', () => {
     expect(result.rows).toEqual([{ name: 'persisted' }])
   })
 
+  it('the update hook reports row changes until it is removed', async () => {
+    const result = await tauri(async (api, db) => {
+      interface Change {
+        operation: string
+        database: string
+        table: string
+        rowid: number
+      }
+      const database = api.sql.get(db)
+      const changes: Change[] = []
+      // Events are delivered in order, but not necessarily before the command
+      // that caused them resolves.
+      const until = async (operation: string, rowid: number) => {
+        const deadline = Date.now() + 10000
+        while (
+          !changes.some((c) => c.operation === operation && c.rowid === rowid)
+        ) {
+          if (Date.now() > deadline) {
+            throw new Error(
+              `no ${operation} event for row ${rowid}: ${JSON.stringify(changes)}`
+            )
+          }
+          await new Promise((resolve) => setTimeout(resolve, 20))
+        }
+      }
+      const unlisten = await api.event.listen<Change>(
+        'sqlite-update-hook',
+        (event) => {
+          changes.push(event.payload)
+        }
+      )
+      try {
+        await database.execute("INSERT INTO e2e (name) VALUES ('before')")
+
+        await database.setupUpdateHook()
+        await database.execute("INSERT INTO e2e (name) VALUES ('hooked')")
+        await database.execute('UPDATE e2e SET score = 1 WHERE id = 2')
+        await database.execute('DELETE FROM e2e WHERE id = 1')
+        await until('DELETE', 1)
+
+        await database.removeUpdateHook()
+        await database.execute("INSERT INTO e2e (name) VALUES ('unhooked')")
+
+        // an event from the reinstalled hook proves that row 3 was not reported
+        await database.setupUpdateHook()
+        await database.execute("INSERT INTO e2e (name) VALUES ('marker')")
+        await until('INSERT', 4)
+        await database.removeUpdateHook()
+      } finally {
+        unlisten()
+      }
+      return {
+        changes,
+        rows: await database.select<{ id: number }[]>(
+          'SELECT id FROM e2e ORDER BY id'
+        )
+      }
+    }, db)
+    const change = (operation: string, rowid: number) => ({
+      operation,
+      database: 'main',
+      table: 'e2e',
+      rowid
+    })
+    expect(result.changes).toEqual([
+      change('INSERT', 2),
+      change('UPDATE', 2),
+      change('DELETE', 1),
+      change('INSERT', 4)
+    ])
+    // reopening the pool for the hook keeps the data
+    expect(result.rows).toEqual([{ id: 2 }, { id: 3 }, { id: 4 }])
+  })
+
+  it('the update hook of a database that was never loaded is rejected', async () => {
+    const error = await tauriError((api) =>
+      api.sql.get('sqlite:never-loaded.db').setupUpdateHook()
+    )
+    expect(error).toMatch(/database sqlite:never-loaded\.db not loaded/)
+  })
+
   it('closing a database that was never loaded is rejected', async () => {
     const error = await tauriError((api) =>
       api.sql.get('sqlite:never-loaded.db').close('sqlite:never-loaded.db')
