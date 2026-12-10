@@ -143,6 +143,8 @@
     "deep-link:allow-is-registered",
     "sql:default",
     "sql:allow-execute",
+    "sql:allow-setup-update-hook",
+    "sql:allow-remove-update-hook",
     "websocket:default"
   ]
 }

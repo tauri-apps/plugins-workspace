@@ -92,3 +92,29 @@ pub(crate) async fn select(
     let db = instances.get(&db).ok_or(Error::DatabaseNotLoaded(db))?;
     db.select(query, values).await
 }
+
+/// Starts emitting the `sqlite-update-hook` event for every row that is
+/// inserted, updated or deleted in the given SQLite database.
+#[command]
+pub(crate) async fn setup_update_hook<R: Runtime>(
+    app: AppHandle<R>,
+    db_instances: State<'_, DbInstances>,
+    db: String,
+) -> Result<(), crate::Error> {
+    let instances = db_instances.0.read().await;
+
+    let db = instances.get(&db).ok_or(Error::DatabaseNotLoaded(db))?;
+    db.setup_update_hook(app).await
+}
+
+/// Stops emitting the `sqlite-update-hook` event for the given SQLite database.
+#[command]
+pub(crate) async fn remove_update_hook(
+    db_instances: State<'_, DbInstances>,
+    db: String,
+) -> Result<(), crate::Error> {
+    let instances = db_instances.0.read().await;
+
+    let db = instances.get(&db).ok_or(Error::DatabaseNotLoaded(db))?;
+    db.remove_update_hook().await
+}
