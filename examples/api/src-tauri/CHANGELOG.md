@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.0.60]
+
+### Dependencies
+
+- Upgraded to `notification@2.9.0`
+- Upgraded to `global-shortcut@2.5.0`
+- Upgraded to `barcode-scanner@2.6.0`
+- Upgraded to `biometric@2.6.0`
+- Upgraded to `cli@2.6.0`
+- Upgraded to `clipboard-manager@2.6.0`
+- Upgraded to `geolocation@2.6.0`
+- Upgraded to `opener@2.8.0`
+- Upgraded to `haptics@2.5.0`
+- Upgraded to `log@2.11.0`
+- Upgraded to `nfc@2.5.0`
+- Upgraded to `os@2.5.0`
+- Upgraded to `process@2.5.0`
+- Upgraded to `shell@2.7.0`
+- Upgraded to `store@2.6.0`
+- Upgraded to `updater@2.15.0`
+
 ## [2.0.59]
 
 ### Dependencies
