@@ -7,8 +7,9 @@
 //! it starts normally once [`tauri_plugin_single_instance::destroy`] or
 //! [`tauri::AppHandle::cleanup_before_exit`] released it.
 //!
-//! On Linux the lock is a D-Bus name, so these tests need a session bus and are ignored by
-//! default. Run them with `dbus-run-session -- cargo test --test instance_lock -- --ignored`.
+//! On Linux and the supported BSD targets the lock is a D-Bus name, so these tests need a
+//! session bus and are ignored by default. Run them with
+//! `dbus-run-session -- cargo test --test instance_lock -- --ignored`.
 
 #![cfg(not(any(target_os = "android", target_os = "ios")))]
 
@@ -161,7 +162,10 @@ fn second_instance() {
 }
 
 #[test]
-#[cfg_attr(target_os = "linux", ignore = "needs a D-Bus session bus")]
+#[cfg_attr(
+    all(unix, not(target_os = "macos")),
+    ignore = "needs a D-Bus session bus"
+)]
 fn destroy_releases_the_lock() {
     let identifier = unique_identifier();
     let (app, forwarded) = primary(&identifier);
@@ -178,7 +182,10 @@ fn destroy_releases_the_lock() {
 }
 
 #[test]
-#[cfg_attr(target_os = "linux", ignore = "needs a D-Bus session bus")]
+#[cfg_attr(
+    all(unix, not(target_os = "macos")),
+    ignore = "needs a D-Bus session bus"
+)]
 fn cleanup_before_exit_releases_the_lock() {
     let identifier = unique_identifier();
     let (app, forwarded) = primary(&identifier);
@@ -192,7 +199,10 @@ fn cleanup_before_exit_releases_the_lock() {
 }
 
 #[test]
-#[cfg_attr(target_os = "linux", ignore = "needs a D-Bus session bus")]
+#[cfg_attr(
+    all(unix, not(target_os = "macos")),
+    ignore = "needs a D-Bus session bus"
+)]
 fn lock_is_held_during_the_exit_event() {
     let identifier = unique_identifier();
     let (app, forwarded) = primary(&identifier);
@@ -200,6 +210,8 @@ fn lock_is_held_during_the_exit_event() {
         .build()
         .unwrap();
 
+    // Keep the app state alive so reacquisition exercises exit cleanup.
+    let retained_handle = app.handle().clone();
     let (exit_tx, exit_rx) = mpsc::channel();
     let id = identifier.clone();
     app.run(move |app, event| match event {
@@ -215,4 +227,5 @@ fn lock_is_held_during_the_exit_event() {
     assert_forwarded(during_exit, &forwarded);
     // `App::run` cleans up after the exit event.
     assert_started(launch_second_instance(&identifier), &forwarded);
+    drop(retained_handle);
 }

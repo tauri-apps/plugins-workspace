@@ -20,6 +20,7 @@ on:
     paths: &paths
       - '.github/workflows/integration-tests.yml'
       - '.scripts/ci/affected-rust-packages.js'
+      - '.scripts/ci/run-integration-tests.js'
       - 'plugins/updater/**'
       - '!plugins/updater/guest-js/**'
       - '!plugins/updater/*.md'
@@ -62,7 +63,9 @@ jobs:
         env:
           BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
           ALL: ${{ inputs.all == true || github.event_name == 'workflow_dispatch' }}
-          GLOBAL_PATHS: .github/workflows/integration-tests.yml
+          GLOBAL_PATHS: |
+            .github/workflows/integration-tests.yml
+            .scripts/ci/run-integration-tests.js
 
   run-integration-tests:
     needs: changes
@@ -81,8 +84,10 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: install stable
-        uses: dtolnay/rust-toolchain@stable
+      # Becareful when bumping over 1.99!
+      # Our v1 updater migration test builds windows@0.38 which fails to run on rust 1.100,
+      # see https://github.com/rust-lang/rust/issues/165915
+      - uses: dtolnay/rust-toolchain@1.94
 
       - name: install Linux dependencies
         if: matrix.platform == 'ubuntu-22.04'
@@ -139,4 +144,4 @@ jobs:
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
         # The single-instance D-Bus test is also ignored by default, but needs a session bus and
         # runs in test-rust.yml instead.
-        run: cargo test --workspace --exclude tauri-plugin-single-instance --test '*' -- --ignored
+        run: node .scripts/ci/run-integration-tests.js --exclude tauri-plugin-single-instance
