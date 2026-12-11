@@ -23,3 +23,5 @@
 -keep class app.tauri.barcodescanner.BarcodeScannerPlugin {
     public static androidx.camera.core.Camera getActiveCamera();
 }
+-keep interface com.google.firebase.components.ComponentRegistrar
+-keep class * implements com.google.firebase.components.ComponentRegistrar { *; }
