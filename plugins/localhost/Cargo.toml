@@ -13,8 +13,8 @@ exclude = ["/banner.png"]
 windows = { level = "full", notes = "" }
 linux = { level = "full", notes = "" }
 macos = { level = "full", notes = "" }
-android = { level = "none", notes = "" }
-ios = { level = "none", notes = "" }
+android = { level = "partial", notes = "Loopback HTTP server works, but the app must allow cleartext localhost loads (Android: INTERNET permission and cleartext configuration)" }
+ios = { level = "partial", notes = "Loopback HTTP server works, but the app must allow localhost loads (NSAllowsLocalNetworking in Info.plist)" }
 
 [dependencies]
 serde = { workspace = true }
