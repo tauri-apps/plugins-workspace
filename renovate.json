@@ -26,12 +26,34 @@
       "enabled": false
     },
     {
+      "description": "Group tauri packages and crates",
+      "groupName": "tauri packages and crates",
+      "matchSourceUrls": ["https://github.com/tauri-apps/tauri"],
+      "rangeStrategy": "bump"
+    },
+    {
       "description": "Group windows-rs / webview2-com crates",
       "groupName": "windows-rs and webview2 crates",
       "matchSourceUrls": [
         "https://github.com/microsoft/windows-rs",
         "https://github.com/wravery/webview2-rs"
       ]
+    },
+    {
+      "description": "Group webdriverio packages",
+      "groupName": "WebdriverIO packages",
+      "matchSourceUrls": ["https://github.com/webdriverio/webdriverio"],
+      "rangeStrategy": "bump"
+    },
+    {
+      "description": "Group appium packages",
+      "groupName": "appium packages",
+      "matchPackageNames": [
+        "appium",
+        "appium-uiautomator2-driver",
+        "appium-xcuitest-driver"
+      ],
+      "rangeStrategy": "bump"
     }
   ],
   "postUpdateOptions": ["pnpmDedupe"]

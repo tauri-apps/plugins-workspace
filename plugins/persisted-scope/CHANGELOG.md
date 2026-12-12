@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.5.0]
+
+- [`a8370474`](https://github.com/tauri-apps/plugins-workspace/commit/a83704743caaae92ec537d8f2ef667a518b137be) ([#3815](https://github.com/tauri-apps/plugins-workspace/pull/3815) by [@lucasfernog](https://github.com/tauri-apps/plugins-workspace/../../lucasfernog)) Update MSRV to 1.94.
+- [`3dc122ca`](https://github.com/tauri-apps/plugins-workspace/commit/3dc122ca0e9c5f69c06abfb30d4c98b46292bd1f) ([#3820](https://github.com/tauri-apps/plugins-workspace/pull/3820) by [@renovate](https://github.com/tauri-apps/plugins-workspace/../../renovate)) Update dependency `tauri` to 2.13.
+
+### Dependencies
+
+- Upgraded to `fs@2.8.0`
+
+## [2.4.3]
+
+- [`2754eedb`](https://github.com/tauri-apps/plugins-workspace/commit/2754eedb8d13ba1a8e19be95bedfe97417407089) ([#3763](https://github.com/tauri-apps/plugins-workspace/pull/3763) by [@963s](https://github.com/tauri-apps/plugins-workspace/../../963s)) Save the scope when a path is forbidden too. Only allowed paths triggered a save, so a path forbidden at runtime was allowed again after a restart.
+
 ## [2.4.2]
 
 ### Dependencies

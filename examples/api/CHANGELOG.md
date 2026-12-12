@@ -1,5 +1,32 @@
 # Changelog
 
+## [2.0.55]
+
+### Dependencies
+
+- Upgraded to `fs-js@2.8.0`
+- Upgraded to `dialog-js@2.9.0`
+- Upgraded to `http-js@2.10.0`
+
+## [2.0.54]
+
+### Dependencies
+
+- Upgraded to `log-js@2.10.2`
+- Upgraded to `http-js@2.9.0`
+- Upgraded to `notification-js@2.8.1`
+- Upgraded to `opener-js@2.7.3`
+- Upgraded to `store-js@2.5.1`
+
+## [2.0.53]
+
+### Dependencies
+
+- Upgraded to `notification-js@2.8.0`
+- Upgraded to `dialog-js@2.8.4`
+- Upgraded to `shell-js@2.6.0`
+- Upgraded to `updater-js@2.14.1`
+
 ## [2.0.52]
 
 ### Dependencies
@@ -11,7 +38,6 @@
 - Upgraded to `notification-js@2.7.0`
 - Upgraded to `opener-js@2.7.2`
 - Upgraded to `http-js@2.8.3`
-- Upgraded to `torch-js@2.0.0`
 - Upgraded to `updater-js@2.14.0`
 - Upgraded to `dialog-js@2.8.3`
 

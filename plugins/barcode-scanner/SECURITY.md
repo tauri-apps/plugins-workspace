@@ -58,7 +58,7 @@ The overlay could be made non-transparent by the application frontend and as lon
 
 - Exploits in the operating system QR code parsing functionality
 - Exploits based on the string passed to the application using this plugin
-- Continous camera/QR scan usage even when application is in background
+- Continuous camera/QR scan usage even when application is in background
 
 ## Best Practices
 

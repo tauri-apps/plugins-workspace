@@ -1,5 +1,25 @@
 # Changelog
 
+## [2.10.0]
+
+- [`068bc7cc`](https://github.com/tauri-apps/plugins-workspace/commit/068bc7cc8ca9df26fb2feffd1cb3f6a89be5b851) ([#3786](https://github.com/tauri-apps/plugins-workspace/pull/3786) by [@amrbashir](https://github.com/tauri-apps/plugins-workspace/../../amrbashir)) Fix request cancellation, including signals supplied through `Request` objects, abort-listener cleanup, and concurrent response-body reads. `fetch_cancel` and `fetch_cancel_body` now only close the plugin's own requests and responses, instead of any resource id they are given.
+- [`068bc7cc`](https://github.com/tauri-apps/plugins-workspace/commit/068bc7cc8ca9df26fb2feffd1cb3f6a89be5b851) ([#3786](https://github.com/tauri-apps/plugins-workspace/pull/3786) by [@amrbashir](https://github.com/tauri-apps/plugins-workspace/../../amrbashir)) Fix HTTP resource leaks on cancellation, errors, navigation, window close, and bodyless responses, including WebKit memory leaks. Clean up abandoned responses after garbage collection on supported webviews and reject response statuses outside 200–599.
+- [`068bc7cc`](https://github.com/tauri-apps/plugins-workspace/commit/068bc7cc8ca9df26fb2feffd1cb3f6a89be5b851) ([#3786](https://github.com/tauri-apps/plugins-workspace/pull/3786) by [@amrbashir](https://github.com/tauri-apps/plugins-workspace/../../amrbashir)) Fix loss of response URLs and headers when cloning a previously cloned response.
+- [`a8370474`](https://github.com/tauri-apps/plugins-workspace/commit/a83704743caaae92ec537d8f2ef667a518b137be) ([#3815](https://github.com/tauri-apps/plugins-workspace/pull/3815) by [@lucasfernog](https://github.com/tauri-apps/plugins-workspace/../../lucasfernog)) Update MSRV to 1.94.
+- [`3dc122ca`](https://github.com/tauri-apps/plugins-workspace/commit/3dc122ca0e9c5f69c06abfb30d4c98b46292bd1f) ([#3820](https://github.com/tauri-apps/plugins-workspace/pull/3820) by [@renovate](https://github.com/tauri-apps/plugins-workspace/../../renovate)) Update dependency `tauri` to 2.13.
+
+### Dependencies
+
+- Upgraded to `fs-js@2.8.0`
+
+## [2.9.0]
+
+- [`b11126ea`](https://github.com/tauri-apps/plugins-workspace/commit/b11126eae6dad431ce9e84d1c471bfca2e53bdf8) ([#3756](https://github.com/tauri-apps/plugins-workspace/pull/3756) by [@Lorkydey](https://github.com/tauri-apps/plugins-workspace/../../Lorkydey)) Release native HTTP response resources for responses with no body, such as `204 No Content`, even when the response is never read.
+
+### feat
+
+- [`2fbd5634`](https://github.com/tauri-apps/plugins-workspace/commit/2fbd56342730f2fe7067dfa3c00760fae2bb201f) ([#3732](https://github.com/tauri-apps/plugins-workspace/pull/3732) by [@followdarko](https://github.com/tauri-apps/plugins-workspace/../../followdarko)) Improve `fetch` request by avoiding serialization when possible while handling the request body.
+
 ## [2.8.3]
 
 - [`0e176756`](https://github.com/tauri-apps/plugins-workspace/commit/0e17675653142ceed8cf942129a6801003a39b2d) ([#3586](https://github.com/tauri-apps/plugins-workspace/pull/3586) by [@cpruijsen](https://github.com/tauri-apps/plugins-workspace/../../cpruijsen)) Fix `fetch` throwing a `TypeError` when a response header value contains non-ASCII bytes (e.g. a UTF-8 encoded `Content-Disposition` filename). Header values are now treated as byte strings like in a browser: response header values are decoded as ISO-8859-1 so the raw bytes are preserved as a valid `ByteString` for `new Headers()`, and request header values are sent as their raw bytes (one byte per character) instead of being UTF-8 encoded. A request header value with a character such as `é` is now sent as the single byte `0xE9`, as browsers do.

@@ -1,5 +1,32 @@
 # Changelog
 
+## [2.0.59]
+
+### Dependencies
+
+- Upgraded to `fs@2.8.0`
+- Upgraded to `dialog@2.9.0`
+- Upgraded to `http@2.10.0`
+
+## [2.0.58]
+
+### Dependencies
+
+- Upgraded to `log@2.10.2`
+- Upgraded to `http@2.9.0`
+- Upgraded to `notification@2.8.1`
+- Upgraded to `opener@2.7.3`
+- Upgraded to `store@2.5.1`
+
+## [2.0.57]
+
+### Dependencies
+
+- Upgraded to `notification@2.8.0`
+- Upgraded to `dialog@2.8.4`
+- Upgraded to `shell@2.6.0`
+- Upgraded to `updater@2.14.1`
+
 ## [2.0.56]
 
 ### Dependencies
@@ -12,7 +39,6 @@
 - Upgraded to `opener@2.7.2`
 - Upgraded to `geolocation@2.5.0`
 - Upgraded to `http@2.8.3`
-- Upgraded to `torch@2.0.0`
 - Upgraded to `updater@2.14.0`
 - Upgraded to `dialog@2.8.3`
 
