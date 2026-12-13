@@ -753,6 +753,9 @@ async function registerActionTypes(types: ActionType[]): Promise<void> {
 /**
  * Retrieves the list of pending notifications.
  *
+ * Only supported on mobile. On desktop the command does not exist and the
+ * promise rejects with a "command ... not found" error.
+ *
  * @example
  * ```typescript
  * import { pending } from '@tauri-apps/plugin-notification';
@@ -769,6 +772,9 @@ async function pending(): Promise<PendingNotification[]> {
 
 /**
  * Cancels the pending notifications with the given list of identifiers.
+ *
+ * Only supported on mobile. On desktop the command does not exist and the
+ * promise rejects with a "command ... not found" error.
  *
  * @example
  * ```typescript
@@ -789,6 +795,9 @@ async function cancel(notifications: number[]): Promise<void> {
 /**
  * Cancels all pending notifications.
  *
+ * Only supported on mobile. On desktop the command does not exist and the
+ * promise rejects with a "command ... not found" error.
+ *
  * @example
  * ```typescript
  * import { cancelAll } from '@tauri-apps/plugin-notification';
@@ -805,6 +814,9 @@ async function cancelAll(): Promise<void> {
 
 /**
  * Retrieves the list of active notifications.
+ *
+ * Only supported on mobile. On desktop the command does not exist and the
+ * promise rejects with a "command ... not found" error.
  *
  * @example
  * ```typescript
@@ -864,6 +876,10 @@ async function removeAllActive(): Promise<void> {
 /**
  * Creates a notification channel.
  *
+ * Only supported on Android. On iOS the promise rejects with "not implemented",
+ * and on desktop the command does not exist and the promise rejects with a
+ * "command ... not found" error.
+ *
  * @example
  * ```typescript
  * import { createChannel, Importance, Visibility } from '@tauri-apps/plugin-notification';
@@ -890,6 +906,10 @@ async function createChannel(channel: Channel): Promise<void> {
 /**
  * Removes the channel with the given identifier.
  *
+ * Only supported on Android. On iOS the promise rejects with "not implemented",
+ * and on desktop the command does not exist and the promise rejects with a
+ * "command ... not found" error.
+ *
  * @example
  * ```typescript
  * import { removeChannel } from '@tauri-apps/plugin-notification';
@@ -908,6 +928,10 @@ async function removeChannel(id: string): Promise<void> {
 
 /**
  * Retrieves the list of notification channels.
+ *
+ * Only supported on Android. On iOS the promise rejects with "not implemented",
+ * and on desktop the command does not exist and the promise rejects with a
+ * "command ... not found" error.
  *
  * @example
  * ```typescript
