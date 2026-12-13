@@ -4,14 +4,19 @@
 
 #[cfg(feature = "sqlite")]
 use std::fs::create_dir_all;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 use serde_json::Value as JsonValue;
 #[cfg(any(feature = "sqlite", feature = "mysql", feature = "postgres"))]
-use sqlx::{Column, Executor, Pool, Row, migrate::MigrateDatabase};
+use sqlx::{
+    Column, ColumnIndex, Encode, Executor, IntoArguments, Pool, Row, Type,
+    migrate::MigrateDatabase,
+};
 #[cfg(any(feature = "sqlite", feature = "mysql", feature = "postgres"))]
 use tauri::Manager;
-use tauri::{AppHandle, Runtime};
+use tauri::{AppHandle, ResourceId, Runtime};
+use tokio::sync::Mutex;
 
 #[cfg(feature = "mysql")]
 use sqlx::MySql;
@@ -20,13 +25,14 @@ use sqlx::Postgres;
 #[cfg(feature = "sqlite")]
 use sqlx::Sqlite;
 
-use crate::LastInsertId;
+use crate::{Error, LastInsertId};
 
 /// A connection pool for one of the supported database drivers.
 ///
 /// The variant is picked from the scheme of the connection string
 /// (`sqlite:`, `mysql:` or `postgres:`) and only the variants whose Cargo
 /// feature is enabled exist.
+#[derive(Clone)]
 pub enum DbPool {
     /// A SQLite connection pool. Only available with the `sqlite` Cargo feature.
     #[cfg(feature = "sqlite")]
@@ -152,72 +158,38 @@ impl DbPool {
         }
     }
 
+    pub(crate) async fn begin(&self, db: String) -> Result<DbTransaction, crate::Error> {
+        let inner = match self {
+            #[cfg(feature = "sqlite")]
+            DbPool::Sqlite(pool) => DbTransactionInner::Sqlite(pool.begin().await?),
+            #[cfg(feature = "mysql")]
+            DbPool::MySql(pool) => DbTransactionInner::MySql(pool.begin().await?),
+            #[cfg(feature = "postgres")]
+            DbPool::Postgres(pool) => DbTransactionInner::Postgres(pool.begin().await?),
+            #[cfg(not(any(feature = "sqlite", feature = "mysql", feature = "postgres")))]
+            DbPool::None => DbTransactionInner::None,
+        };
+        Ok(DbTransaction {
+            db,
+            inner: Mutex::new(Some(inner)),
+        })
+    }
+
     pub(crate) async fn execute(
         &self,
         _query: String,
         _values: Vec<JsonValue>,
     ) -> Result<(u64, LastInsertId), crate::Error> {
-        Ok(match self {
+        match self {
             #[cfg(feature = "sqlite")]
-            DbPool::Sqlite(pool) => {
-                let mut query = sqlx::query(sqlx::AssertSqlSafe(_query));
-                for value in _values {
-                    if value.is_null() {
-                        query = query.bind(None::<JsonValue>);
-                    } else if value.is_string() {
-                        query = query.bind(value.as_str().unwrap().to_owned())
-                    } else if let Some(number) = value.as_number() {
-                        query = query.bind(number.as_f64().unwrap_or_default())
-                    } else {
-                        query = query.bind(value);
-                    }
-                }
-                let result = pool.execute(query).await?;
-                (
-                    result.rows_affected(),
-                    LastInsertId::Sqlite(result.last_insert_rowid()),
-                )
-            }
+            DbPool::Sqlite(pool) => execute_sqlite(pool, _query, _values).await,
             #[cfg(feature = "mysql")]
-            DbPool::MySql(pool) => {
-                let mut query = sqlx::query(sqlx::AssertSqlSafe(_query));
-                for value in _values {
-                    if value.is_null() {
-                        query = query.bind(None::<JsonValue>);
-                    } else if value.is_string() {
-                        query = query.bind(value.as_str().unwrap().to_owned())
-                    } else if let Some(number) = value.as_number() {
-                        query = query.bind(number.as_f64().unwrap_or_default())
-                    } else {
-                        query = query.bind(value);
-                    }
-                }
-                let result = pool.execute(query).await?;
-                (
-                    result.rows_affected(),
-                    LastInsertId::MySql(result.last_insert_id()),
-                )
-            }
+            DbPool::MySql(pool) => execute_mysql(pool, _query, _values).await,
             #[cfg(feature = "postgres")]
-            DbPool::Postgres(pool) => {
-                let mut query = sqlx::query(sqlx::AssertSqlSafe(_query));
-                for value in _values {
-                    if value.is_null() {
-                        query = query.bind(None::<JsonValue>);
-                    } else if value.is_string() {
-                        query = query.bind(value.as_str().unwrap().to_owned())
-                    } else if let Some(number) = value.as_number() {
-                        query = query.bind(number.as_f64().unwrap_or_default())
-                    } else {
-                        query = query.bind(value);
-                    }
-                }
-                let result = pool.execute(query).await?;
-                (result.rows_affected(), LastInsertId::Postgres(()))
-            }
+            DbPool::Postgres(pool) => execute_postgres(pool, _query, _values).await,
             #[cfg(not(any(feature = "sqlite", feature = "mysql", feature = "postgres")))]
-            DbPool::None => (0, LastInsertId::None),
-        })
+            DbPool::None => Ok((0, LastInsertId::None)),
+        }
     }
 
     pub(crate) async fn select(
@@ -225,101 +197,271 @@ impl DbPool {
         _query: String,
         _values: Vec<JsonValue>,
     ) -> Result<Vec<IndexMap<String, JsonValue>>, crate::Error> {
-        Ok(match self {
+        match self {
             #[cfg(feature = "sqlite")]
             DbPool::Sqlite(pool) => {
-                let mut query = sqlx::query(sqlx::AssertSqlSafe(_query));
-                for value in _values {
-                    if value.is_null() {
-                        query = query.bind(None::<JsonValue>);
-                    } else if value.is_string() {
-                        query = query.bind(value.as_str().unwrap().to_owned())
-                    } else if let Some(number) = value.as_number() {
-                        query = query.bind(number.as_f64().unwrap_or_default())
-                    } else {
-                        query = query.bind(value);
-                    }
-                }
-                let rows = pool.fetch_all(query).await?;
-                let mut values = Vec::new();
-                for row in rows {
-                    let mut value = IndexMap::default();
-                    for (i, column) in row.columns().iter().enumerate() {
-                        let v = row.try_get_raw(i)?;
-
-                        let v = crate::decode::sqlite::to_json(v)?;
-
-                        value.insert(column.name().to_string(), v);
-                    }
-
-                    values.push(value);
-                }
-                values
+                select_rows(pool, _query, _values, crate::decode::sqlite::to_json).await
             }
             #[cfg(feature = "mysql")]
             DbPool::MySql(pool) => {
-                let mut query = sqlx::query(sqlx::AssertSqlSafe(_query));
-                for value in _values {
-                    if value.is_null() {
-                        query = query.bind(None::<JsonValue>);
-                    } else if value.is_string() {
-                        query = query.bind(value.as_str().unwrap().to_owned())
-                    } else if let Some(number) = value.as_number() {
-                        query = query.bind(number.as_f64().unwrap_or_default())
-                    } else {
-                        query = query.bind(value);
-                    }
-                }
-                let rows = pool.fetch_all(query).await?;
-                let mut values = Vec::new();
-                for row in rows {
-                    let mut value = IndexMap::default();
-                    for (i, column) in row.columns().iter().enumerate() {
-                        let v = row.try_get_raw(i)?;
-
-                        let v = crate::decode::mysql::to_json(v)?;
-
-                        value.insert(column.name().to_string(), v);
-                    }
-
-                    values.push(value);
-                }
-                values
+                select_rows(pool, _query, _values, crate::decode::mysql::to_json).await
             }
             #[cfg(feature = "postgres")]
             DbPool::Postgres(pool) => {
-                let mut query = sqlx::query(sqlx::AssertSqlSafe(_query));
-                for value in _values {
-                    if value.is_null() {
-                        query = query.bind(None::<JsonValue>);
-                    } else if value.is_string() {
-                        query = query.bind(value.as_str().unwrap().to_owned())
-                    } else if let Some(number) = value.as_number() {
-                        query = query.bind(number.as_f64().unwrap_or_default())
-                    } else {
-                        query = query.bind(value);
-                    }
-                }
-                let rows = pool.fetch_all(query).await?;
-                let mut values = Vec::new();
-                for row in rows {
-                    let mut value = IndexMap::default();
-                    for (i, column) in row.columns().iter().enumerate() {
-                        let v = row.try_get_raw(i)?;
-
-                        let v = crate::decode::postgres::to_json(v)?;
-
-                        value.insert(column.name().to_string(), v);
-                    }
-
-                    values.push(value);
-                }
-                values
+                select_rows(pool, _query, _values, crate::decode::postgres::to_json).await
             }
             #[cfg(not(any(feature = "sqlite", feature = "mysql", feature = "postgres")))]
-            DbPool::None => Vec::new(),
-        })
+            DbPool::None => Ok(Vec::new()),
+        }
     }
+}
+
+enum DbTransactionInner {
+    #[cfg(feature = "sqlite")]
+    Sqlite(sqlx::Transaction<'static, Sqlite>),
+    #[cfg(feature = "mysql")]
+    MySql(sqlx::Transaction<'static, MySql>),
+    #[cfg(feature = "postgres")]
+    Postgres(sqlx::Transaction<'static, Postgres>),
+    #[cfg(not(any(feature = "sqlite", feature = "mysql", feature = "postgres")))]
+    None,
+}
+
+/// An active database transaction stored in Tauri's resource table.
+pub(crate) struct DbTransaction {
+    db: String,
+    inner: Mutex<Option<DbTransactionInner>>,
+}
+
+impl DbTransaction {
+    pub(crate) fn db(&self) -> &str {
+        &self.db
+    }
+
+    pub(crate) async fn execute(
+        &self,
+        rid: ResourceId,
+        _query: String,
+        _values: Vec<JsonValue>,
+    ) -> Result<(u64, LastInsertId), crate::Error> {
+        let mut guard = self.inner.lock().await;
+        let inner = guard.as_mut().ok_or(Error::TransactionNotFound(rid))?;
+        match inner {
+            #[cfg(feature = "sqlite")]
+            DbTransactionInner::Sqlite(tx) => execute_sqlite(&mut **tx, _query, _values).await,
+            #[cfg(feature = "mysql")]
+            DbTransactionInner::MySql(tx) => execute_mysql(&mut **tx, _query, _values).await,
+            #[cfg(feature = "postgres")]
+            DbTransactionInner::Postgres(tx) => execute_postgres(&mut **tx, _query, _values).await,
+            #[cfg(not(any(feature = "sqlite", feature = "mysql", feature = "postgres")))]
+            DbTransactionInner::None => Ok((0, LastInsertId::None)),
+        }
+    }
+
+    pub(crate) async fn select(
+        &self,
+        rid: ResourceId,
+        _query: String,
+        _values: Vec<JsonValue>,
+    ) -> Result<Vec<IndexMap<String, JsonValue>>, crate::Error> {
+        let mut guard = self.inner.lock().await;
+        let inner = guard.as_mut().ok_or(Error::TransactionNotFound(rid))?;
+        match inner {
+            #[cfg(feature = "sqlite")]
+            DbTransactionInner::Sqlite(tx) => {
+                select_rows(&mut **tx, _query, _values, crate::decode::sqlite::to_json).await
+            }
+            #[cfg(feature = "mysql")]
+            DbTransactionInner::MySql(tx) => {
+                select_rows(&mut **tx, _query, _values, crate::decode::mysql::to_json).await
+            }
+            #[cfg(feature = "postgres")]
+            DbTransactionInner::Postgres(tx) => {
+                select_rows(&mut **tx, _query, _values, crate::decode::postgres::to_json).await
+            }
+            #[cfg(not(any(feature = "sqlite", feature = "mysql", feature = "postgres")))]
+            DbTransactionInner::None => Ok(Vec::new()),
+        }
+    }
+
+    pub(crate) async fn commit(&self, rid: ResourceId) -> Result<(), crate::Error> {
+        let inner = self
+            .inner
+            .lock()
+            .await
+            .take()
+            .ok_or(Error::TransactionNotFound(rid))?;
+        match inner {
+            #[cfg(feature = "sqlite")]
+            DbTransactionInner::Sqlite(tx) => tx.commit().await?,
+            #[cfg(feature = "mysql")]
+            DbTransactionInner::MySql(tx) => tx.commit().await?,
+            #[cfg(feature = "postgres")]
+            DbTransactionInner::Postgres(tx) => tx.commit().await?,
+            #[cfg(not(any(feature = "sqlite", feature = "mysql", feature = "postgres")))]
+            DbTransactionInner::None => (),
+        }
+        Ok(())
+    }
+
+    pub(crate) async fn rollback(&self, rid: ResourceId) -> Result<(), crate::Error> {
+        let inner = self
+            .inner
+            .lock()
+            .await
+            .take()
+            .ok_or(Error::TransactionNotFound(rid))?;
+        match inner {
+            #[cfg(feature = "sqlite")]
+            DbTransactionInner::Sqlite(tx) => tx.rollback().await?,
+            #[cfg(feature = "mysql")]
+            DbTransactionInner::MySql(tx) => tx.rollback().await?,
+            #[cfg(feature = "postgres")]
+            DbTransactionInner::Postgres(tx) => tx.rollback().await?,
+            #[cfg(not(any(feature = "sqlite", feature = "mysql", feature = "postgres")))]
+            DbTransactionInner::None => (),
+        }
+        Ok(())
+    }
+
+    pub(crate) async fn abort(&self) {
+        let Some(inner) = self.inner.lock().await.take() else {
+            return;
+        };
+        match inner {
+            #[cfg(feature = "sqlite")]
+            DbTransactionInner::Sqlite(tx) => {
+                let _ = tx.rollback().await;
+            }
+            #[cfg(feature = "mysql")]
+            DbTransactionInner::MySql(tx) => {
+                let _ = tx.rollback().await;
+            }
+            #[cfg(feature = "postgres")]
+            DbTransactionInner::Postgres(tx) => {
+                let _ = tx.rollback().await;
+            }
+            #[cfg(not(any(feature = "sqlite", feature = "mysql", feature = "postgres")))]
+            DbTransactionInner::None => (),
+        }
+    }
+}
+
+impl tauri::Resource for DbTransaction {
+    fn close(self: Arc<Self>) {
+        // Dropping `sqlx::Transaction` queues a rollback on the connection and
+        // returns it to the pool without needing to block here.
+        if let Ok(mut guard) = self.inner.try_lock() {
+            guard.take();
+        }
+    }
+}
+
+#[cfg(any(feature = "sqlite", feature = "mysql", feature = "postgres"))]
+fn build_query<DB: sqlx::Database>(
+    query_str: String,
+    values: Vec<JsonValue>,
+) -> sqlx::query::Query<'static, DB, DB::Arguments>
+where
+    Option<JsonValue>: Encode<'static, DB> + Type<DB>,
+    String: Encode<'static, DB> + Type<DB>,
+    f64: Encode<'static, DB> + Type<DB>,
+    JsonValue: Encode<'static, DB> + Type<DB>,
+{
+    let mut query = sqlx::query(sqlx::AssertSqlSafe(query_str));
+    for value in values {
+        if value.is_null() {
+            query = query.bind(None::<JsonValue>);
+        } else if value.is_string() {
+            query = query.bind(value.as_str().unwrap().to_owned());
+        } else if let Some(number) = value.as_number() {
+            query = query.bind(number.as_f64().unwrap_or_default());
+        } else {
+            query = query.bind(value);
+        }
+    }
+    query
+}
+
+#[cfg(feature = "sqlite")]
+async fn execute_sqlite<'e, E>(
+    executor: E,
+    query: String,
+    values: Vec<JsonValue>,
+) -> Result<(u64, LastInsertId), crate::Error>
+where
+    E: Executor<'e, Database = Sqlite>,
+{
+    let query = build_query::<Sqlite>(query, values);
+    let result = executor.execute(query).await?;
+    Ok((
+        result.rows_affected(),
+        LastInsertId::Sqlite(result.last_insert_rowid()),
+    ))
+}
+
+#[cfg(feature = "mysql")]
+async fn execute_mysql<'e, E>(
+    executor: E,
+    query: String,
+    values: Vec<JsonValue>,
+) -> Result<(u64, LastInsertId), crate::Error>
+where
+    E: Executor<'e, Database = MySql>,
+{
+    let query = build_query::<MySql>(query, values);
+    let result = executor.execute(query).await?;
+    Ok((
+        result.rows_affected(),
+        LastInsertId::MySql(result.last_insert_id()),
+    ))
+}
+
+#[cfg(feature = "postgres")]
+async fn execute_postgres<'e, E>(
+    executor: E,
+    query: String,
+    values: Vec<JsonValue>,
+) -> Result<(u64, LastInsertId), crate::Error>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let query = build_query::<Postgres>(query, values);
+    let result = executor.execute(query).await?;
+    Ok((result.rows_affected(), LastInsertId::Postgres(())))
+}
+
+#[cfg(any(feature = "sqlite", feature = "mysql", feature = "postgres"))]
+async fn select_rows<'e, DB, E, F>(
+    executor: E,
+    query: String,
+    values: Vec<JsonValue>,
+    decode: F,
+) -> Result<Vec<IndexMap<String, JsonValue>>, crate::Error>
+where
+    DB: sqlx::Database,
+    E: Executor<'e, Database = DB>,
+    F: for<'r> Fn(DB::ValueRef<'r>) -> Result<JsonValue, crate::Error>,
+    Option<JsonValue>: Encode<'static, DB> + Type<DB>,
+    String: Encode<'static, DB> + Type<DB>,
+    f64: Encode<'static, DB> + Type<DB>,
+    JsonValue: Encode<'static, DB> + Type<DB>,
+    DB::Arguments: IntoArguments<DB>,
+    usize: ColumnIndex<DB::Row>,
+{
+    let query = build_query::<DB>(query, values);
+    let rows = executor.fetch_all(query).await?;
+    let mut values = Vec::new();
+    for row in rows {
+        let mut value = IndexMap::default();
+        for (i, column) in row.columns().iter().enumerate() {
+            let v = row.try_get_raw(i)?;
+            let v = decode(v)?;
+            value.insert(column.name().to_string(), v);
+        }
+        values.push(value);
+    }
+    Ok(values)
 }
 
 /// Creates the database if it does not exist yet, or fails with

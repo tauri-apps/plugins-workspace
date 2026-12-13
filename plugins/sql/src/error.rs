@@ -34,6 +34,10 @@ pub enum Error {
     /// to JSON. Contains the name of that SQL type.
     #[error("unsupported datatype: {0}")]
     UnsupportedDatatype(String),
+    /// The requested transaction resource does not exist or has already been
+    /// committed or rolled back. Contains the transaction resource ID.
+    #[error("transaction {0} not found")]
+    TransactionNotFound(tauri::ResourceId),
 }
 
 impl Serialize for Error {
