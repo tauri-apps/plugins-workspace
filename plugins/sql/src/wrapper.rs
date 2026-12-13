@@ -552,6 +552,243 @@ mod tests {
         let _ = std::fs::remove_file(&path);
     }
 
+    #[cfg(feature = "sqlite")]
+    fn with_sqlite_pool<F, Fut>(name: &str, f: F)
+    where
+        F: FnOnce(super::DbPool, String) -> Fut,
+        Fut: std::future::Future<Output = ()>,
+    {
+        use super::{DbPool, ensure_database};
+        use sqlx::{Pool, Sqlite};
+
+        let path = std::env::temp_dir().join(format!(
+            "tauri-plugin-sql-{name}-{}.db",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let url = format!("sqlite:{}", path.display());
+
+        tauri::async_runtime::block_on(async {
+            ensure_database::<Sqlite>(&url, &url, true).await.unwrap();
+            let pool = DbPool::Sqlite(Pool::connect(&url).await.unwrap());
+            pool.execute(
+                "CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)"
+                    .to_string(),
+                Vec::new(),
+            )
+            .await
+            .unwrap();
+
+            f(pool.clone(), url.clone()).await;
+            pool.close().await;
+        });
+
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[cfg(feature = "sqlite")]
+    #[test]
+    fn transaction_commit_persists_changes() {
+        with_sqlite_pool("tx-commit", |pool, url| async move {
+            let tx = pool.begin(url).await.unwrap();
+            tx.execute(
+                1,
+                "INSERT INTO items (name) VALUES ($1)".to_string(),
+                vec![serde_json::json!("alpha")],
+            )
+            .await
+            .unwrap();
+            tx.execute(
+                1,
+                "INSERT INTO items (name) VALUES ($1)".to_string(),
+                vec![serde_json::json!("beta")],
+            )
+            .await
+            .unwrap();
+
+            let in_tx = tx
+                .select(1, "SELECT name FROM items ORDER BY id".to_string(), Vec::new())
+                .await
+                .unwrap();
+            assert_eq!(in_tx.len(), 2);
+
+            tx.commit(1).await.unwrap();
+
+            let rows = pool
+                .select("SELECT name FROM items ORDER BY id".to_string(), Vec::new())
+                .await
+                .unwrap();
+            assert_eq!(rows.len(), 2);
+            assert_eq!(rows[0]["name"], serde_json::json!("alpha"));
+            assert_eq!(rows[1]["name"], serde_json::json!("beta"));
+        });
+    }
+
+    #[cfg(feature = "sqlite")]
+    #[test]
+    fn transaction_rollback_reverts_changes() {
+        with_sqlite_pool("tx-rollback", |pool, url| async move {
+            pool.execute(
+                "INSERT INTO items (name) VALUES ($1)".to_string(),
+                vec![serde_json::json!("initial")],
+            )
+            .await
+            .unwrap();
+
+            let tx = pool.begin(url).await.unwrap();
+            tx.execute(1, "DELETE FROM items".to_string(), Vec::new())
+                .await
+                .unwrap();
+            tx.execute(
+                1,
+                "INSERT INTO items (name) VALUES ($1)".to_string(),
+                vec![serde_json::json!("uncommitted")],
+            )
+            .await
+            .unwrap();
+
+            tx.rollback(1).await.unwrap();
+
+            let rows = pool
+                .select("SELECT name FROM items ORDER BY id".to_string(), Vec::new())
+                .await
+                .unwrap();
+            assert_eq!(rows.len(), 1);
+            assert_eq!(rows[0]["name"], serde_json::json!("initial"));
+        });
+    }
+
+    #[cfg(feature = "sqlite")]
+    #[test]
+    fn transaction_drop_rolls_back_and_releases_write_lock() {
+        use tauri::ResourceTable;
+
+        with_sqlite_pool("tx-drop", |pool, url| async move {
+            let tx = pool.begin(url).await.unwrap();
+            tx.execute(
+                1,
+                "INSERT INTO items (name) VALUES ($1)".to_string(),
+                vec![serde_json::json!("dropped")],
+            )
+            .await
+            .unwrap();
+
+            let mut table = ResourceTable::default();
+            let rid = table.add(tx);
+            table.close(rid).unwrap();
+
+            // Subsequent pool write must succeed without SQLITE_BUSY.
+            pool.execute(
+                "INSERT INTO items (name) VALUES ($1)".to_string(),
+                vec![serde_json::json!("after-drop")],
+            )
+            .await
+            .unwrap();
+
+            let rows = pool
+                .select("SELECT name FROM items ORDER BY id".to_string(), Vec::new())
+                .await
+                .unwrap();
+            assert_eq!(rows.len(), 1);
+            assert_eq!(rows[0]["name"], serde_json::json!("after-drop"));
+        });
+    }
+
+    #[cfg(feature = "sqlite")]
+    #[test]
+    fn transaction_cannot_be_reused_after_commit_or_rollback() {
+        with_sqlite_pool("tx-reuse", |pool, url| async move {
+            let committed = pool.begin(url.clone()).await.unwrap();
+            committed.commit(42).await.unwrap();
+
+            assert!(matches!(
+                committed
+                    .execute(42, "SELECT 1".to_string(), Vec::new())
+                    .await,
+                Err(crate::Error::TransactionNotFound(42))
+            ));
+            assert!(matches!(
+                committed.select(42, "SELECT 1".to_string(), Vec::new()).await,
+                Err(crate::Error::TransactionNotFound(42))
+            ));
+            assert!(matches!(
+                committed.commit(42).await,
+                Err(crate::Error::TransactionNotFound(42))
+            ));
+            assert!(matches!(
+                committed.rollback(42).await,
+                Err(crate::Error::TransactionNotFound(42))
+            ));
+
+            let rolled_back = pool.begin(url).await.unwrap();
+            rolled_back.rollback(99).await.unwrap();
+            assert!(matches!(
+                rolled_back
+                    .execute(99, "SELECT 1".to_string(), Vec::new())
+                    .await,
+                Err(crate::Error::TransactionNotFound(99))
+            ));
+        });
+    }
+
+    #[cfg(feature = "sqlite")]
+    #[test]
+    fn pool_close_succeeds_after_aborting_active_transaction() {
+        use super::{DbPool, ensure_database};
+        use sqlx::{Pool, Sqlite};
+        use std::{sync::mpsc, time::Duration};
+
+        let path = std::env::temp_dir().join(format!(
+            "tauri-plugin-sql-tx-abort-{}.db",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let url = format!("sqlite:{}", path.display());
+
+        tauri::async_runtime::block_on(async {
+            ensure_database::<Sqlite>(&url, &url, true).await.unwrap();
+            let pool = DbPool::Sqlite(Pool::connect(&url).await.unwrap());
+            pool.execute(
+                "CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)"
+                    .to_string(),
+                Vec::new(),
+            )
+            .await
+            .unwrap();
+
+            let tx = pool.begin(url.clone()).await.unwrap();
+            tx.execute(
+                1,
+                "INSERT INTO items (name) VALUES ($1)".to_string(),
+                vec![serde_json::json!("aborted")],
+            )
+            .await
+            .unwrap();
+
+            tx.abort().await;
+
+            let (done_tx, done_rx) = mpsc::channel();
+            let pool_to_close = pool.clone();
+            tauri::async_runtime::spawn(async move {
+                pool_to_close.close().await;
+                let _ = done_tx.send(());
+            });
+            done_rx
+                .recv_timeout(Duration::from_secs(5))
+                .expect("pool.close() deadlocked after aborting transaction");
+
+            let reopened = DbPool::Sqlite(Pool::connect(&url).await.unwrap());
+            let rows = reopened
+                .select("SELECT name FROM items".to_string(), Vec::new())
+                .await
+                .unwrap();
+            assert!(rows.is_empty());
+            reopened.close().await;
+        });
+
+        let _ = std::fs::remove_file(&path);
+    }
+
     #[cfg(any(feature = "mysql", feature = "postgres"))]
     #[test]
     fn redact_password() {
