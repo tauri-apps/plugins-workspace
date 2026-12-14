@@ -106,8 +106,7 @@ Now, you can use the macros provided by the log crate to log messages from your 
 ### Android
 
 On Android, `TargetKind::Stdout` and `TargetKind::Stderr` do not write to the process's standard
-streams. Records sent to them are passed to [`android_logger`](https://docs.rs/android_logger), so
-they appear in logcat in the plugin's format. Output from Rust's `println!` and `eprintln!` is
+streams. Records sent to them are passed to [`android_logger`](https://docs.rs/android_logger). Output from Rust's `println!` and `eprintln!` is
 captured separately by Tauri's runtime, under the `RustStdoutStderr` logcat tag.
 
 ## Contributing
