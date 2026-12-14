@@ -326,6 +326,10 @@ impl<R: Runtime> MessageDialogBuilder<R> {
     /// Without an origin, the existing behavior is preserved: Android uses the activity the plugin
     /// was created with; iOS uses the controller of the most recently registered webview.
     /// If an explicit origin closes, the dialog does not fall back to another window.
+    /// If the request fails because the origin is unavailable or busy, the callback of
+    /// [`Self::show`] receives `false` and the callback of [`Self::show_with_result`] receives
+    /// [`MessageDialogResult::Cancel`]; [`Self::blocking_show`] and
+    /// [`Self::blocking_show_with_result`] return the same values.
     /// **Android and iOS only**: call this with `#[cfg(mobile)]`.
     #[cfg(mobile)]
     pub fn origin(mut self, webview: &tauri::Webview<R>) -> Self {
@@ -518,6 +522,9 @@ impl<R: Runtime> FileDialogBuilder<R> {
     /// Without an origin, Android uses the plugin manager's oldest surviving activity; iOS uses
     /// the controller of the most recently registered webview. This preserves existing behavior.
     /// If an explicit origin closes, the dialog does not fall back to another window.
+    /// If the request fails because the origin is unavailable or busy, the callbacks of
+    /// [`Self::pick_file`], [`Self::pick_files`] and [`Self::save_file`] receive `None`, and
+    /// their blocking variants return `None`.
     /// **Android and iOS only**: call this with `#[cfg(mobile)]`.
     #[cfg(mobile)]
     #[must_use]
