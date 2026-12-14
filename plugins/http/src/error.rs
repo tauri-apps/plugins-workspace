@@ -7,7 +7,8 @@ use url::Url;
 
 /// Errors that can happen while using the HTTP plugin.
 ///
-/// The error is serialized to the frontend as its [`Display`](std::fmt::Display) string.
+/// The error is serialized to the frontend as its [`Display`](std::fmt::Display) string followed
+/// by its [sources](std::error::Error::source).
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// JSON serialization or deserialization error.
@@ -81,9 +82,39 @@ impl Serialize for Error {
     where
         S: Serializer,
     {
-        serializer.serialize_str(self.to_string().as_ref())
+        // reqwest's own message leaves out the cause (connection refused, DNS, TLS, proxy), which
+        // is only reachable through the sources
+        let mut message = self.to_string();
+        let mut source = std::error::Error::source(self);
+        while let Some(error) = source {
+            message.push_str(": ");
+            message.push_str(&error.to_string());
+            source = error.source();
+        }
+        serializer.serialize_str(&message)
     }
 }
 
 /// Alias for a [`Result`](std::result::Result) with the error type [`Error`].
 pub type Result<T> = std::result::Result<T, Error>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn network_error_includes_its_sources() {
+        let error = reqwest::Proxy::all("http://[::1").unwrap_err();
+
+        assert_eq!(
+            serde_json::to_value(Error::Network(error)).unwrap(),
+            "builder error: builder error: invalid IPv6 address"
+        );
+    }
+
+    #[test]
+    fn error_without_sources_is_unchanged() {
+        let serialized = serde_json::to_value(Error::RequestCanceled).unwrap();
+        assert_eq!(serialized, "Request canceled");
+    }
+}
