@@ -67,7 +67,7 @@ describePlugin('dialog', { mobileOnly: true }, () => {
       let clicked = false
       await browser.waitUntil(
         async () => {
-          if (!(await alertTitle.isDisplayed())) {
+          if (!(await alertTitle.isExisting())) {
             if (!clicked) {
               throw new Error('the message dialog closed before tapping Ok')
             }

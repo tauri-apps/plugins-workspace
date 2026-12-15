@@ -408,15 +408,8 @@ class DialogPlugin: Plugin {
       let alert = UIAlertController(
         title: args.title, message: args.message, preferredStyle: UIAlertController.Style.alert)
 
-      let session = DialogSession(invoke: invoke) { (event: FilePickerEvent) -> Void in
-        switch event {
-        case .cancelled:
-          invoke.resolve(["value": args.cancelButtonLabel ?? "Cancel"])
-        case .error(let error):
-          invoke.reject(error)
-        case .selected:
-          break
-        }
+      let session = DialogSession(invoke: invoke) { _ in
+        invoke.resolve(["value": args.cancelButtonLabel ?? "Cancel"])
       }
 
       let labels = [args.cancelButtonLabel, args.noButtonLabel, args.okButtonLabel ?? "Ok"]
