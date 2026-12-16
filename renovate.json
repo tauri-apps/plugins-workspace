@@ -26,6 +26,12 @@
       "enabled": false
     },
     {
+      "description": "Group tauri packages and crates",
+      "groupName": "tauri packages and crates",
+      "matchSourceUrls": ["https://github.com/tauri-apps/tauri"],
+      "rangeStrategy": "bump"
+    },
+    {
       "description": "Group windows-rs / webview2-com crates",
       "groupName": "windows-rs and webview2 crates",
       "matchSourceUrls": [

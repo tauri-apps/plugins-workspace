@@ -80,23 +80,8 @@ jobs:
           key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
           restore-keys: gradle-${{ runner.os }}-
 
-      - name: Setup NDK
-        uses: nttld/setup-ndk@v1
-        id: setup-ndk
-        with:
-          ndk-version: r25
-          local-cache: true
-
-      # TODO check after https://github.com/nttld/setup-ndk/issues/518 is fixed
-      - name: Restore Android Symlinks
-        run: |
-          directory="${{ steps.setup-ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          find "$directory" -type l | while read link; do
-              current_target=$(readlink "$link")
-              new_target="$directory/$(basename "$current_target")"
-              ln -sf "$new_target" "$link"
-              echo "Changed $(basename "$link") from $current_target to $new_target"
-          done
+      - name: use the preinstalled NDK
+        run: echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
 
       # Hardware acceleration for the emulator.
       - name: enable KVM
@@ -107,11 +92,12 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          key: android
+          shared-key: api-e2e-android
           # Only `v2`/`v3` write to the cache: an entry saved from a pull request lives on its
           # merge ref, where nothing else can restore it, and every write evicts an entry
           # that other runs would have hit (10 GB repository limit, LRU eviction).
           save-if: ${{ github.ref == 'refs/heads/v2' || github.ref == 'refs/heads/v3' }}
+          cache-on-failure: true
 
       - name: build plugins
         run: pnpm build
@@ -121,7 +107,6 @@ jobs:
       - name: build the APK
         working-directory: ./examples/api
         env:
-          NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
           # a debug build without debug info, which would otherwise grow the APK
           # past what the emulator can install (see androidBuildEnv in wdio.mobile.ts)
           CARGO_PROFILE_DEV_DEBUG: '0'
@@ -178,11 +163,36 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          key: ios
+          shared-key: api-e2e-ios
           # Only `v2`/`v3` write to the cache: an entry saved from a pull request lives on its
           # merge ref, where nothing else can restore it, and every write evicts an entry
           # that other runs would have hit (10 GB repository limit, LRU eviction).
           save-if: ${{ github.ref == 'refs/heads/v2' || github.ref == 'refs/heads/v3' }}
+          cache-on-failure: true
+
+      # Boot the iPhone on the newest iOS runtime while the app builds.
+      - name: boot the iOS simulator
+        shell: bash
+        run: |
+          udid=$(xcrun simctl list devices available --json | jq -er '
+            .devices
+            | to_entries
+            | map(select(.key | contains(".iOS-")))
+            | sort_by(.key | capture("iOS-(?<major>[0-9]+)-(?<minor>[0-9]+)") | [(.major | tonumber), (.minor | tonumber)])
+            | reverse
+            | map(.value[] | select(.isAvailable and ((.deviceTypeIdentifier // .name) | contains("iPhone"))))
+            | .[0].udid
+          ')
+          xcrun simctl boot "$udid"
+          echo "E2E_IOS_DEVICE=$udid" >> "$GITHUB_ENV"
+
+      - name: download WebDriverAgent
+        working-directory: ./packages/api-e2e
+        env:
+          APPIUM_HOME: ${{ github.workspace }}/packages/api-e2e
+        run: |
+          pnpm exec appium driver run xcuitest download-wda -- --outdir "$RUNNER_TEMP/wda" --platform iOS --kind sim
+          echo "E2E_IOS_WDA=$RUNNER_TEMP/wda/WebDriverAgentRunner-Runner.app" >> "$GITHUB_ENV"
 
       - name: build plugins
         run: pnpm build
@@ -193,9 +203,11 @@ jobs:
         working-directory: ./examples/api
         run: pnpm tauri ios build --debug --target aarch64-sim --no-sign
 
-      # wdio.ios.conf picks the iPhone simulator on the newest installed runtime
-      # (no device name is hardcoded) and Appium boots it; the XCUITest driver
-      # compiles WebDriverAgent on the first session.
+      - name: wait for the simulator
+        run: xcrun simctl bootstatus "$E2E_IOS_DEVICE" -b
+
+      # wdio.ios.conf runs on the simulator booted above (E2E_IOS_DEVICE) with the
+      # prebuilt WebDriverAgent (E2E_IOS_WDA).
       - name: run e2e tests
         timeout-minutes: 60
         env:

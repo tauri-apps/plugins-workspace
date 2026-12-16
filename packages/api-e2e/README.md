@@ -164,6 +164,13 @@ have webview debugging off, and Appium cannot see the page. `E2E_SKIP_BUILD` and
 `E2E_APP_PATH` (an `.apk` / simulator `.app`) work as on desktop. No config override is
 passed there: both things it turns on belong to desktop-only plugins.
 
+On iOS, Appium can install and launch a prebuilt WebDriverAgent for the simulator.
+From this package, run
+`APPIUM_HOME="$PWD" pnpm exec appium driver run xcuitest download-wda -- --outdir <dir> --platform iOS --kind sim`
+and set `E2E_IOS_WDA` to the full path of the downloaded
+`WebDriverAgentRunner-Runner.app`. By default, the XCUITest driver builds WebDriverAgent
+with Xcode on the first session.
+
 ## Environment variables
 
 | Variable            | Purpose                                                                                  |
@@ -188,6 +195,7 @@ Mobile only:
 | `E2E_CHROMEDRIVER`   | chromedriver binary matching the device's WebView, instead of letting Appium download one.           |
 | `E2E_IOS_TARGET`     | Rust target for the simulator app (`aarch64-sim` or `x86_64`); default: the host architecture.       |
 | `E2E_IOS_DEVICE`     | Simulator UDID or name (as in `xcrun simctl list`); default: a booted iPhone, else the newest one.   |
+| `E2E_IOS_WDA`        | Absolute path to a prebuilt WebDriverAgent simulator app.                                            |
 | `E2E_PLATFORM`       | Set by the mobile configs for the spec workers (`android`/`ios`) — see `platform` in the helpers.    |
 
 Appium's own log is written to `logs/wdio-appium.log` in this package.
