@@ -129,6 +129,9 @@
     "deep-link:allow-is-registered",
     "sql:default",
     "sql:allow-execute",
+    "sql:allow-begin-transaction",
+    "sql:allow-commit-transaction",
+    "sql:allow-rollback-transaction",
     "websocket:default"
   ]
 }
