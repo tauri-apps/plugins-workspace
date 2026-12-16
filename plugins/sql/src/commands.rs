@@ -10,7 +10,8 @@ use sqlx::migrate::Migrator;
 use tauri::{AppHandle, Manager, ResourceId, Runtime, State, Webview, command};
 
 use crate::{
-    ActiveTransactions, DbInstances, DbPool, Error, LastInsertId, Migrations, wrapper::DbTransaction,
+    ActiveTransactions, DbInstances, DbPool, Error, LastInsertId, Migrations,
+    wrapper::DbTransaction,
 };
 
 #[derive(Debug, Clone, Copy, serde::Deserialize)]

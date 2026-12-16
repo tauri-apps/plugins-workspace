@@ -10,10 +10,9 @@ use indexmap::IndexMap;
 use serde_json::Value as JsonValue;
 #[cfg(any(feature = "sqlite", feature = "mysql", feature = "postgres"))]
 use sqlx::{
-    Column, ColumnIndex, Encode, Executor, IntoArguments, Pool, Row, Type,
-    migrate::MigrateDatabase,
+    Column, ColumnIndex, Encode, Executor, IntoArguments, Pool, Row, Type, migrate::MigrateDatabase,
 };
-#[cfg(any(feature = "sqlite", feature = "mysql", feature = "postgres"))]
+#[cfg(feature = "sqlite")]
 use tauri::Manager;
 use tauri::{AppHandle, ResourceId, Runtime};
 use tokio::sync::Mutex;
@@ -561,10 +560,8 @@ mod tests {
         use super::{DbPool, ensure_database};
         use sqlx::{Pool, Sqlite};
 
-        let path = std::env::temp_dir().join(format!(
-            "tauri-plugin-sql-{name}-{}.db",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("tauri-plugin-sql-{name}-{}.db", std::process::id()));
         let _ = std::fs::remove_file(&path);
         let url = format!("sqlite:{}", path.display());
 
@@ -607,7 +604,11 @@ mod tests {
             .unwrap();
 
             let in_tx = tx
-                .select(1, "SELECT name FROM items ORDER BY id".to_string(), Vec::new())
+                .select(
+                    1,
+                    "SELECT name FROM items ORDER BY id".to_string(),
+                    Vec::new(),
+                )
                 .await
                 .unwrap();
             assert_eq!(in_tx.len(), 2);
@@ -708,7 +709,9 @@ mod tests {
                 Err(crate::Error::TransactionNotFound(42))
             ));
             assert!(matches!(
-                committed.select(42, "SELECT 1".to_string(), Vec::new()).await,
+                committed
+                    .select(42, "SELECT 1".to_string(), Vec::new())
+                    .await,
                 Err(crate::Error::TransactionNotFound(42))
             ));
             assert!(matches!(
