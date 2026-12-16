@@ -129,6 +129,10 @@ export async function authenticate(
  * to decrypt the data will be lost. So, it's recommended to use this only to data that the user can get back
  * by other means (i.e. storing their password in a secure way so they can login passwordless with biometric authentication).
  *
+ * #### Platform-specific
+ *
+ * - **Windows / Linux / macOS / iOS:** Unsupported.
+ *
  * ```javascript
  * import { biometricCipher } from "@tauri-apps/plugin-biometric";
  *
@@ -144,9 +148,9 @@ export async function authenticate(
  * };
  * const decryptedData = await biometricCipher('Open your wallet', options);
  * ```
- * @param reason
- * @param options
- * @returns
+ * @param reason A message shown to the user explaining why authentication is requested.
+ * @param options Configuration for the biometric prompt, with either `dataToEncrypt` or `dataToDecrypt` set.
+ * @returns a promise resolving to an object whose `data` is the encrypted or decrypted payload.
  */
 export async function biometricCipher(
   reason: string,
