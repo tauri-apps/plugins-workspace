@@ -16,6 +16,6 @@ commands.allow = [
   "lstat",
   "fstat",
   "exists",
+  "size",
   "watch",
-  "unwatch",
 ]
