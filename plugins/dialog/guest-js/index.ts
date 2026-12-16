@@ -66,7 +66,13 @@ interface OpenDialogOptions {
   defaultPath?: string
   /** Whether the dialog allows multiple selection or not. */
   multiple?: boolean
-  /** Whether the dialog is a directory selection or not. */
+  /**
+   * Whether the dialog is a directory selection or not.
+   *
+   * #### Platform-specific
+   *
+   * - **Android / iOS:** Unsupported, {@linkcode open} rejects with an error.
+   */
   directory?: boolean
   /**
    * If `directory` is true, indicates that it will be read recursively later.
@@ -234,7 +240,13 @@ export type MessageDialogButtons =
 interface MessageDialogOptions {
   /** The title of the dialog. Defaults to the app name. */
   title?: string
-  /** The kind of the dialog. Defaults to `info`. */
+  /**
+   * The kind of the dialog. Defaults to `info`.
+   *
+   * #### Platform-specific
+   *
+   * - **Android / iOS:** Ignored.
+   */
   kind?: 'info' | 'warning' | 'error'
   /**
    * The label of the Ok button.
@@ -298,7 +310,13 @@ function buttonsToRust(buttons: MessageDialogButtons | undefined) {
 interface ConfirmDialogOptions {
   /** The title of the dialog. Defaults to the app name. */
   title?: string
-  /** The kind of the dialog. Defaults to `info`. */
+  /**
+   * The kind of the dialog. Defaults to `info`.
+   *
+   * #### Platform-specific
+   *
+   * - **Android / iOS:** Ignored.
+   */
   kind?: 'info' | 'warning' | 'error'
   /** The label of the confirm button. */
   okLabel?: string
