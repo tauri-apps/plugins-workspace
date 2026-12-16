@@ -14,7 +14,7 @@
     html_favicon_url = "https://github.com/tauri-apps/tauri/raw/dev/app-icon.png"
 )]
 
-use fern::{Filter, FormatCallback};
+use fern::FormatCallback;
 use log::{LevelFilter, Record};
 use serde::Serialize;
 use serde_repr::{Deserialize_repr, Serialize_repr};
@@ -403,13 +403,12 @@ pub enum TargetKind {
     Dispatch(fern::Dispatch),
 }
 
-type Formatter = dyn Fn(FormatCallback, &Arguments, &Record) + Send + Sync + 'static;
-
 /// A log target.
 pub struct Target {
     kind: TargetKind,
-    filters: Vec<Box<Filter>>,
-    formatter: Option<Box<Formatter>>,
+    // Create the dispatch lazily so [`Self::new`] can still be const
+    // TODO: Remove `const` from [`Self::new`] in v3
+    dispatch: Option<fern::Dispatch>,
 }
 
 impl Target {
@@ -418,31 +417,75 @@ impl Target {
     pub const fn new(kind: TargetKind) -> Self {
         Self {
             kind,
-            filters: Vec::new(),
-            formatter: None,
+            dispatch: None,
         }
+    }
+
+    fn configure(mut self, configure: impl FnOnce(fern::Dispatch) -> fern::Dispatch) -> Self {
+        self.dispatch = Some(configure(self.dispatch.unwrap_or_default()));
+        self
+    }
+
+    /// Sets this target's default log level. Ignored if the log record doesn't pass [`Builder`]'s level and filters.
+    ///
+    /// Defaults to [`LevelFilter::Trace`].
+    ///
+    /// Examples:
+    ///
+    /// ```
+    /// use log::LevelFilter;
+    /// use tauri_plugin_log::{Target, TargetKind};
+    ///
+    /// tauri_plugin_log::Builder::new()
+    ///     .clear_targets()
+    ///     .target(Target::new(TargetKind::Stdout).level(LevelFilter::Info))
+    ///     .target(Target::new(TargetKind::LogDir { file_name: None }).level(LevelFilter::Trace))
+    ///     # ;
+    /// ```
+    ///
+    /// Note the level and filter from the [`Builder`] applies first.
+    ///
+    /// ```
+    /// use log::LevelFilter;
+    /// use tauri_plugin_log::{Target, TargetKind};
+    ///
+    /// tauri_plugin_log::Builder::new()
+    ///     .clear_targets()
+    ///     .level(LevelFilter::Info)
+    ///     .target(Target::new(TargetKind::Stdout).level(LevelFilter::Info))
+    ///     // This will still be Info here!
+    ///     .target(Target::new(TargetKind::LogDir { file_name: None }).level(LevelFilter::Trace))
+    ///     # ;
+    /// ```
+    pub fn level(self, level_filter: impl Into<LevelFilter>) -> Self {
+        self.configure(|dispatch| dispatch.level(level_filter.into()))
+    }
+
+    /// Sets a per-target log level filter. Ignored if the log record doesn't pass [`Builder`]'s level and filters.
+    ///
+    /// See [`Self::level`] for examples and the [`fern::Dispatch::level_for`] for usage.
+    pub fn level_for(self, module: impl Into<Cow<'static, str>>, level: LevelFilter) -> Self {
+        self.configure(|dispatch| dispatch.level_for(module, level))
     }
 
     /// Adds a filter that can reject log records from being sent to this target. Multiple filters may be added by
     /// calling this method more than once.
     #[inline]
-    pub fn filter<F>(mut self, filter: F) -> Self
+    pub fn filter<F>(self, filter: F) -> Self
     where
         F: Fn(&log::Metadata) -> bool + Send + Sync + 'static,
     {
-        self.filters.push(Box::new(filter));
-        self
+        self.configure(|dispatch| dispatch.filter(filter))
     }
 
     /// Sets a formatter for log records sent to this target, overriding the [`Builder`]'s formatter for this
     /// target only.
     #[inline]
-    pub fn format<F>(mut self, formatter: F) -> Self
+    pub fn format<F>(self, formatter: F) -> Self
     where
         F: Fn(FormatCallback, &Arguments, &Record) + Send + Sync + 'static,
     {
-        self.formatter.replace(Box::new(formatter));
-        self
+        self.configure(|dispatch| dispatch.format(formatter))
     }
 }
 
@@ -775,14 +818,6 @@ impl Builder {
 
         // setup targets
         for target in targets {
-            let mut target_dispatch = fern::Dispatch::new();
-            for filter in target.filters {
-                target_dispatch = target_dispatch.filter(filter);
-            }
-            if let Some(formatter) = target.formatter {
-                target_dispatch = target_dispatch.format(formatter);
-            }
-
             let logger = match target.kind {
                 #[cfg(target_os = "android")]
                 TargetKind::Stdout | TargetKind::Stderr => fern::Output::call(android_logger::log),
@@ -856,9 +891,7 @@ impl Builder {
                 }
                 TargetKind::Dispatch(dispatch) => dispatch.into(),
             };
-            target_dispatch = target_dispatch.chain(logger);
-
-            dispatch = dispatch.chain(target_dispatch);
+            dispatch = dispatch.chain(target.dispatch.unwrap_or_default().chain(logger));
         }
 
         Ok(dispatch.into_log())
