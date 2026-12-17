@@ -46,6 +46,7 @@ export async function getCurrent(): Promise<string[] | null> {
  *
  * #### Platform-specific
  *
+ * - **Linux:** Needs the `xdg-mime` command available on the system. `update-desktop-database` is used to refresh the MIME cache when available.
  * - **macOS / Android / iOS:** Unsupported.
  *
  * @returns A promise that resolves once the protocol has been registered.
@@ -92,6 +93,7 @@ export async function unregister(protocol: string): Promise<null> {
  *
  * #### Platform-specific
  *
+ * - **Linux:** Needs the `xdg-mime` command available on the system.
  * - **macOS / Android / iOS:** Unsupported.
  *
  * @returns A promise resolving to `true` if the app is the default handler for the protocol, `false` otherwise.
