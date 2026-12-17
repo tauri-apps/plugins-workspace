@@ -193,6 +193,34 @@ fn cleanup_before_exit_releases_the_lock() {
 
 #[test]
 #[cfg_attr(target_os = "linux", ignore = "needs a D-Bus session bus")]
+fn callback_runs_off_the_thread_that_set_up_the_plugin() {
+    let identifier = unique_identifier();
+    let (tx, rx) = mpsc::channel();
+    let mut context = mock_context(noop_assets());
+    context.config_mut().identifier = identifier.clone();
+    let app = mock_builder()
+        .plugin(
+            tauri_plugin_single_instance::Builder::new()
+                .callback(move |_, _, _| {
+                    let _ = tx.send(thread::current().id());
+                })
+                .build(),
+        )
+        .build(context)
+        .unwrap();
+
+    let output = launch_second_instance(&identifier);
+    assert!(output.status.success(), "{output:?}");
+    let callback_thread = rx
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the callback did not run");
+    assert_ne!(callback_thread, thread::current().id());
+
+    tauri_plugin_single_instance::destroy(&app);
+}
+
+#[test]
+#[cfg_attr(target_os = "linux", ignore = "needs a D-Bus session bus")]
 fn lock_is_held_during_the_exit_event() {
     let identifier = unique_identifier();
     let (app, forwarded) = primary(&identifier);
