@@ -294,6 +294,9 @@ struct StoreInner<R: Runtime> {
     defaults: Option<HashMap<String, JsonValue>>,
     serialize_fn: SerializeFn,
     deserialize_fn: DeserializeFn,
+    /// The last load found a store file it couldn't read or parse,
+    /// so saving now would replace that file with what's in memory
+    load_failed: bool,
 }
 
 impl<R: Runtime> StoreInner<R> {
@@ -311,11 +314,18 @@ impl<R: Runtime> StoreInner<R> {
             defaults,
             serialize_fn,
             deserialize_fn,
+            load_failed: false,
         }
     }
 
     /// Saves the store to disk at the store's `path`.
+    ///
+    /// Fails with [`Error::LoadFailed`](crate::Error::LoadFailed) if the last load
+    /// found a store file it couldn't read or parse.
     pub fn save(&self) -> crate::Result<()> {
+        if self.load_failed {
+            return Err(crate::Error::LoadFailed(self.path.clone()));
+        }
         fs::create_dir_all(self.path.parent().expect("invalid store path"))?;
 
         let bytes = (self.serialize_fn)(&self.cache).map_err(crate::Error::Serialize)?;
@@ -328,19 +338,28 @@ impl<R: Runtime> StoreInner<R> {
     ///
     /// Note: This method loads the data and merges it with the current store
     pub fn load(&mut self) -> crate::Result<()> {
-        let bytes = fs::read(&self.path)?;
-
-        self.cache
-            .extend((self.deserialize_fn)(&bytes).map_err(crate::Error::Deserialize)?);
-
+        let entries = self.read_file()?;
+        self.cache.extend(entries);
         Ok(())
     }
 
     /// Load the store from the on-disk state, ignoring defaults
     pub fn load_ignore_defaults(&mut self) -> crate::Result<()> {
-        let bytes = fs::read(&self.path)?;
-        self.cache = (self.deserialize_fn)(&bytes).map_err(crate::Error::Deserialize)?;
+        self.cache = self.read_file()?;
         Ok(())
+    }
+
+    fn read_file(&mut self) -> crate::Result<HashMap<String, JsonValue>> {
+        let result = fs::read(&self.path)
+            .map_err(crate::Error::from)
+            .and_then(|bytes| (self.deserialize_fn)(&bytes).map_err(crate::Error::Deserialize));
+        // a missing file is just a new store
+        self.load_failed = match &result {
+            Ok(_) => false,
+            Err(crate::Error::Io(err)) => err.kind() != std::io::ErrorKind::NotFound,
+            Err(_) => true,
+        };
+        result
     }
 
     /// Inserts a key-value pair into the store.
@@ -577,6 +596,9 @@ impl<R: Runtime> Store<R> {
     }
 
     /// Saves the store to disk at the store's `path`.
+    ///
+    /// Fails with [`Error::LoadFailed`](crate::Error::LoadFailed) while the store file exists
+    /// but couldn't be read or parsed, see [`reload`](Self::reload) to retry.
     pub fn save(&self) -> crate::Result<()> {
         if let Some(sender) = self.auto_save_debounce_sender.lock().unwrap().take() {
             let _ = sender.send(AutoSaveMessage::Cancel);
