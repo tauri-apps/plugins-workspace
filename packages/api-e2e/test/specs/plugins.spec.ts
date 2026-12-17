@@ -14,10 +14,9 @@ import {
 /**
  * The members each plugin's `api-iife.js` is expected to define on
  * `window.__TAURI__.<plugin>`. This is the one place the suite covers the
- * plugins whose commands cannot be driven from a WebDriver session (dialog
- * blocks on native UI, process terminates the app, the mobile plugins need
- * hardware or native UI), and it catches a plugin whose global API script is
- * missing from its `build.rs`.
+ * plugins whose commands cannot be driven from a WebDriver session (for
+ * example, a command that terminates the app), and it catches a plugin whose
+ * global API script is missing from its `build.rs`.
  */
 type Surface<T> = { [P in keyof T]: (keyof T[P])[] }
 
