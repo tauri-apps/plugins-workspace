@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-License-Identifier: MIT
 
-use crate::{Result, Update, UpdaterExt};
+use crate::{Result, Update, UpdaterBuilder, UpdaterExt};
 
 use http::{HeaderMap, HeaderName, HeaderValue};
 use serde::Serialize;
@@ -39,15 +39,14 @@ pub(crate) struct Metadata {
 struct DownloadedBytes(pub Vec<u8>);
 impl Resource for DownloadedBytes {}
 
-#[tauri::command]
-pub(crate) async fn check<R: Runtime>(
-    webview: Webview<R>,
+fn configure_check_builder(
+    mut builder: UpdaterBuilder,
     headers: Option<Vec<(String, String)>>,
     timeout: Option<u64>,
     proxy: Option<String>,
+    no_proxy: Option<bool>,
     target: Option<String>,
-) -> Result<Option<Metadata>> {
-    let mut builder = webview.updater_builder();
+) -> Result<UpdaterBuilder> {
     if let Some(headers) = headers {
         for (k, v) in headers {
             builder = builder.header(k, v)?;
@@ -56,13 +55,35 @@ pub(crate) async fn check<R: Runtime>(
     if let Some(timeout) = timeout {
         builder = builder.timeout(Duration::from_millis(timeout));
     }
-    if let Some(ref proxy) = proxy {
+    if no_proxy == Some(true) {
+        builder = builder.no_proxy();
+    } else if let Some(ref proxy) = proxy {
         let url = Url::parse(proxy.as_str())?;
         builder = builder.proxy(url);
     }
     if let Some(target) = target {
         builder = builder.target(target);
     }
+    Ok(builder)
+}
+
+#[tauri::command]
+pub(crate) async fn check<R: Runtime>(
+    webview: Webview<R>,
+    headers: Option<Vec<(String, String)>>,
+    timeout: Option<u64>,
+    proxy: Option<String>,
+    no_proxy: Option<bool>,
+    target: Option<String>,
+) -> Result<Option<Metadata>> {
+    let builder = configure_check_builder(
+        webview.updater_builder(),
+        headers,
+        timeout,
+        proxy,
+        no_proxy,
+        target,
+    )?;
 
     let updater = builder.build()?;
     let update = updater.check().await?;
@@ -205,4 +226,88 @@ pub(crate) async fn download_and_install<R: Runtime>(
         .await?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Config;
+    use serde_json::json;
+
+    fn test_manifest() -> serde_json::Value {
+        json!({
+            "version": "2.0.0",
+            "notes": "Test release",
+            "pub_date": "2025-01-01T00:00:00Z",
+            "platforms": {
+                "test-target": {
+                    "url": "https://example.invalid/package",
+                    "signature": "dGVzdA=="
+                }
+            }
+        })
+    }
+
+    fn base_builder() -> UpdaterBuilder {
+        let app = tauri::test::mock_app();
+        UpdaterBuilder::new(app.handle(), Config::default())
+            .target("test-target")
+            .executable_path("runtime-path/app")
+            .endpoints(vec!["https://example.invalid/update".parse().unwrap()])
+            .unwrap()
+    }
+
+    fn resolved_update(proxy: Option<String>, no_proxy: Option<bool>) -> Result<Update> {
+        let updater =
+            configure_check_builder(base_builder(), None, None, proxy, no_proxy, None)?.build()?;
+        Ok(updater.restore_update(test_manifest())?.unwrap())
+    }
+
+    #[test]
+    fn configure_check_builder_defaults_keep_proxy_unset() {
+        let update = resolved_update(None, None).unwrap();
+        assert!(!update.no_proxy);
+        assert!(update.proxy.is_none());
+    }
+
+    #[test]
+    fn configure_check_builder_sets_no_proxy() {
+        let update = resolved_update(None, Some(true)).unwrap();
+        assert!(update.no_proxy);
+        assert!(update.proxy.is_none());
+    }
+
+    #[test]
+    fn configure_check_builder_no_proxy_takes_precedence_over_proxy() {
+        for proxy in [
+            Some("http://proxy.invalid:8080".to_string()),
+            Some(String::new()),
+            Some("not-a-valid-url".to_string()),
+        ] {
+            let update = resolved_update(proxy, Some(true)).unwrap();
+            assert!(update.no_proxy);
+            assert!(update.proxy.is_none());
+        }
+    }
+
+    #[test]
+    fn configure_check_builder_uses_proxy_when_no_proxy_is_not_enabled() {
+        for no_proxy in [None, Some(false)] {
+            let update =
+                resolved_update(Some("http://proxy.invalid:8080".to_string()), no_proxy).unwrap();
+            assert!(!update.no_proxy);
+            assert_eq!(
+                update.proxy.as_ref().map(Url::as_str),
+                Some("http://proxy.invalid:8080/")
+            );
+        }
+    }
+
+    #[test]
+    fn configure_check_builder_rejects_invalid_proxy_when_no_proxy_is_not_enabled() {
+        for no_proxy in [None, Some(false)] {
+            let err = resolved_update(Some("not-a-valid-url".to_string()), no_proxy).err();
+            assert!(matches!(err, Some(crate::Error::UrlParse(_))));
+        }
+    }
 }
