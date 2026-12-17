@@ -34,6 +34,9 @@ pub enum Error {
     /// to JSON. Contains the name of that SQL type.
     #[error("unsupported datatype: {0}")]
     UnsupportedDatatype(String),
+    /// An update hook was requested for a database that is not a SQLite database.
+    #[error("update hooks are only supported for SQLite databases")]
+    UpdateHookUnsupported,
 }
 
 impl Serialize for Error {
