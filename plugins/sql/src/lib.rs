@@ -39,7 +39,10 @@ use tauri::{
 };
 use tokio::sync::{Mutex, RwLock};
 
-use std::collections::HashMap;
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex as StdMutex, Weak},
+};
 
 /// The connection pools the plugin currently holds, keyed by the connection
 /// string the database was loaded with.
@@ -48,6 +51,38 @@ use std::collections::HashMap;
 /// [`tauri::Manager::state`] and run its own queries.
 #[derive(Default)]
 pub struct DbInstances(pub RwLock<HashMap<String, DbPool>>);
+
+#[derive(Default)]
+pub(crate) struct ActiveTransactions(StdMutex<Vec<Weak<wrapper::DbTransaction>>>);
+
+impl ActiveTransactions {
+    pub(crate) fn register(&self, tx: &Arc<wrapper::DbTransaction>) {
+        let mut active = self.0.lock().expect("poisoned active transactions");
+        active.retain(|weak| weak.strong_count() > 0);
+        active.push(Arc::downgrade(tx));
+    }
+
+    pub(crate) fn take(&self, db_filter: Option<&[String]>) -> Vec<Arc<wrapper::DbTransaction>> {
+        let mut active = self.0.lock().expect("poisoned active transactions");
+        let mut taken = Vec::new();
+        let mut kept = Vec::new();
+
+        for weak in active.drain(..) {
+            let Some(tx) = weak.upgrade() else {
+                continue;
+            };
+            let matches = db_filter.is_none_or(|dbs| dbs.iter().any(|db| db == tx.db()));
+            if matches {
+                taken.push(tx);
+            } else {
+                kept.push(weak);
+            }
+        }
+
+        *active = kept;
+        taken
+    }
+}
 
 #[derive(Serialize)]
 #[serde(untagged)]
@@ -208,7 +243,10 @@ impl Builder {
                 commands::load,
                 commands::execute,
                 commands::select,
-                commands::close
+                commands::close,
+                commands::begin_transaction,
+                commands::commit_transaction,
+                commands::rollback_transaction
             ])
             .setup(|app, api| {
                 let config = api.config().clone().unwrap_or_default();
@@ -232,6 +270,7 @@ impl Builder {
                     drop(lock);
 
                     app.manage(instances);
+                    app.manage(ActiveTransactions::default());
                     app.manage(Migrations(Mutex::new(
                         self.migrations.take().unwrap_or_default(),
                     )));
@@ -239,9 +278,23 @@ impl Builder {
                     Ok(())
                 })
             })
+            .on_webview_ready(|webview| {
+                let webview_ = webview.clone();
+                webview.window().on_window_event(move |event| {
+                    if matches!(event, tauri::WindowEvent::Destroyed) {
+                        commands::abort_webview_transactions(&webview_);
+                    }
+                });
+            })
+            .on_page_load(|webview, payload| {
+                if matches!(payload.event(), tauri::webview::PageLoadEvent::Started) {
+                    commands::abort_webview_transactions(webview);
+                }
+            })
             .on_event(|app, event| {
                 if let RunEvent::Exit = event {
                     run_async_command(async move {
+                        commands::abort_app_transactions(app, None).await;
                         let instances = &*app.state::<DbInstances>();
                         let instances = instances.0.read().await;
                         for value in instances.values() {
