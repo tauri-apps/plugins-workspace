@@ -178,6 +178,7 @@ class Update extends Resource {
    *
    * - **Windows:** This function exits the app after launching the updater installer successfully
    * - **macOS / Linux:** You need to relaunch the app to run the newly install version
+   * - **Android / iOS / BSD:** Unsupported, rejects with an unsupported OS error. Updates can still be checked and downloaded there with a custom `target`, but not installed.
    *
    * @example
    * ```typescript
@@ -214,6 +215,7 @@ class Update extends Resource {
    *
    * - **Windows:** This function exits the app after launching the updater installer successfully
    * - **macOS / Linux:** You need to relaunch the app to run the newly install version
+   * - **Android / iOS / BSD:** Unsupported, rejects with an unsupported OS error. Updates can still be checked and downloaded there with a custom `target`, but not installed.
    *
    * @example
    * ```typescript
