@@ -232,7 +232,7 @@ impl Builder {
 
                 let current_exe = current_exe()?;
 
-                #[cfg(windows)]
+                #[cfg(any(windows, target_os = "freebsd"))]
                 builder.set_app_path(&current_exe.display().to_string());
 
                 #[cfg(target_os = "macos")]
