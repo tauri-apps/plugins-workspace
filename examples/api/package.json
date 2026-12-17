@@ -41,7 +41,7 @@
     "@iconify-json/codicon": "^1.2.69",
     "@iconify-json/ph": "^1.2.2",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
-    "@tauri-apps/cli": "2.13.0",
+    "@tauri-apps/cli": "2.13.1",
     "@unocss/extractor-svelte": "^66.11.0",
     "svelte": "^5.57.2",
     "unocss": "^66.11.0",
