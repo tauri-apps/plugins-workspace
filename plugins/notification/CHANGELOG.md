@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.9.0]
+
+- [`50ebde6e`](https://github.com/tauri-apps/plugins-workspace/commit/50ebde6e508444cb3954e7a4e5f90ff448c99f7c) ([#3825](https://github.com/tauri-apps/plugins-workspace/pull/3825) by [@Legend-Master](https://github.com/tauri-apps/plugins-workspace/../../Legend-Master)) Fixed scheduled notifications on Android being saved as `null`, which broke `pending()` and lost them across a device reboot. `actionPerformed` events now include the notification on every path, the pending schedule reports `allowWhileIdle`, and scheduled notifications fire the `notification` event (`onNotificationReceived`) while the app is running.
+- [`50ebde6e`](https://github.com/tauri-apps/plugins-workspace/commit/50ebde6e508444cb3954e7a4e5f90ff448c99f7c) ([#3825](https://github.com/tauri-apps/plugins-workspace/pull/3825) by [@Legend-Master](https://github.com/tauri-apps/plugins-workspace/../../Legend-Master)) Update MSRV to 1.94.
+- [`50ebde6e`](https://github.com/tauri-apps/plugins-workspace/commit/50ebde6e508444cb3954e7a4e5f90ff448c99f7c) ([#3825](https://github.com/tauri-apps/plugins-workspace/pull/3825) by [@Legend-Master](https://github.com/tauri-apps/plugins-workspace/../../Legend-Master)) Skip serializing empty `inbox_lines` on `NotificationData` and guard against empty `inboxLines` lists on Android so notifications with only a title and body keep their body visible when expanded.
+- [`50ebde6e`](https://github.com/tauri-apps/plugins-workspace/commit/50ebde6e508444cb3954e7a4e5f90ff448c99f7c) ([#3825](https://github.com/tauri-apps/plugins-workspace/pull/3825) by [@Legend-Master](https://github.com/tauri-apps/plugins-workspace/../../Legend-Master)) Update dependency `tauri` to 2.13.
+
 ## [2.8.1]
 
 - [`52edb98e`](https://github.com/tauri-apps/plugins-workspace/commit/52edb98eb043d09bc7598e0724a2f4bc9f9a4ecd) ([#3758](https://github.com/tauri-apps/plugins-workspace/pull/3758) by [@Lorkydey](https://github.com/tauri-apps/plugins-workspace/../../Lorkydey)) Fix notification permission requests never resolving on Android 13 and newer when the permission has already been granted.
