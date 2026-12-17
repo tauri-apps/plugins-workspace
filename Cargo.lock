@@ -237,7 +237,7 @@ checksum = "2a4385e2e34eb35d6b3efe798b9eb88096925d87726c0798709bf56d9ed84af3"
 
 [[package]]
 name = "api"
-version = "2.0.59"
+version = "2.0.60"
 dependencies = [
  "log",
  "serde",
@@ -6772,7 +6772,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-autostart"
-version = "2.7.0"
+version = "2.8.0"
 dependencies = [
  "auto-launch",
  "serde",
@@ -6784,7 +6784,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-barcode-scanner"
-version = "2.5.3"
+version = "2.6.0"
 dependencies = [
  "log",
  "serde",
@@ -6796,7 +6796,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-biometric"
-version = "2.5.0"
+version = "2.6.0"
 dependencies = [
  "block2 0.6.2",
  "log",
@@ -6813,7 +6813,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-cli"
-version = "2.5.0"
+version = "2.6.0"
 dependencies = [
  "clap",
  "log",
@@ -6826,7 +6826,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-clipboard-manager"
-version = "2.5.0"
+version = "2.6.0"
 dependencies = [
  "arboard",
  "log",
@@ -6839,7 +6839,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-deep-link"
-version = "2.6.3"
+version = "2.7.0"
 dependencies = [
  "dunce",
  "plist",
@@ -6858,7 +6858,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-dialog"
-version = "2.9.0"
+version = "2.9.1"
 dependencies = [
  "log",
  "raw-window-handle",
@@ -6874,7 +6874,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-fs"
-version = "2.8.0"
+version = "2.9.0"
 dependencies = [
  "anyhow",
  "dunce",
@@ -6898,7 +6898,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-geolocation"
-version = "2.5.0"
+version = "2.6.0"
 dependencies = [
  "log",
  "serde",
@@ -6911,7 +6911,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-global-shortcut"
-version = "2.4.1"
+version = "2.5.0"
 dependencies = [
  "global-hotkey",
  "log",
@@ -6924,7 +6924,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-haptics"
-version = "2.4.2"
+version = "2.5.0"
 dependencies = [
  "log",
  "serde",
@@ -6937,7 +6937,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-http"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "bytes",
  "cookie_store",
@@ -6961,7 +6961,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-localhost"
-version = "2.4.0"
+version = "2.5.0"
 dependencies = [
  "http",
  "log",
@@ -6974,7 +6974,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-log"
-version = "2.10.2"
+version = "2.11.0"
 dependencies = [
  "android_logger",
  "fern",
@@ -6994,7 +6994,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-nfc"
-version = "2.4.2"
+version = "2.5.0"
 dependencies = [
  "log",
  "serde",
@@ -7007,7 +7007,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-notification"
-version = "2.8.1"
+version = "2.9.0"
 dependencies = [
  "log",
  "notify-rust",
@@ -7025,7 +7025,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-opener"
-version = "2.7.3"
+version = "2.8.0"
 dependencies = [
  "dunce",
  "glob",
@@ -7045,7 +7045,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-os"
-version = "2.4.0"
+version = "2.5.0"
 dependencies = [
  "gethostname 1.0.1",
  "log",
@@ -7061,7 +7061,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-persisted-scope"
-version = "2.5.0"
+version = "2.5.1"
 dependencies = [
  "aho-corasick",
  "bincode",
@@ -7075,7 +7075,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-positioner"
-version = "2.4.0"
+version = "2.5.0"
 dependencies = [
  "log",
  "serde",
@@ -7088,7 +7088,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-process"
-version = "2.4.0"
+version = "2.5.0"
 dependencies = [
  "tauri",
  "tauri-plugin",
@@ -7096,7 +7096,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-shell"
-version = "2.6.0"
+version = "2.7.0"
 dependencies = [
  "encoding_rs",
  "libc",
@@ -7117,7 +7117,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-single-instance"
-version = "2.5.5"
+version = "2.6.0"
 dependencies = [
  "semver",
  "serde",
@@ -7152,7 +7152,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-store"
-version = "2.5.1"
+version = "2.6.0"
 dependencies = [
  "dunce",
  "serde",
@@ -7166,7 +7166,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-stronghold"
-version = "2.4.0"
+version = "2.5.0"
 dependencies = [
  "hex",
  "iota-crypto",
@@ -7187,7 +7187,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-updater"
-version = "2.14.1"
+version = "2.15.0"
 dependencies = [
  "base64 0.23.1",
  "dirs 7.0.0",
@@ -7219,7 +7219,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-upload"
-version = "2.5.0"
+version = "2.6.0"
 dependencies = [
  "futures-util",
  "log",
@@ -7237,7 +7237,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-websocket"
-version = "2.5.1"
+version = "2.6.0"
 dependencies = [
  "futures-util",
  "http",
@@ -7255,7 +7255,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-window-state"
-version = "2.5.1"
+version = "2.6.0"
 dependencies = [
  "bitflags 2.13.2",
  "log",

@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.9.1]
+
+### Dependencies
+
+- Upgraded to `fs-js@2.9.0`
+
 ## [2.9.0]
 
 - [`a8370474`](https://github.com/tauri-apps/plugins-workspace/commit/a83704743caaae92ec537d8f2ef667a518b137be) ([#3815](https://github.com/tauri-apps/plugins-workspace/pull/3815) by [@lucasfernog](https://github.com/tauri-apps/plugins-workspace/../../lucasfernog)) Update MSRV to 1.94.
