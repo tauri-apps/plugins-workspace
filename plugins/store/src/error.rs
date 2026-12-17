@@ -38,7 +38,7 @@ pub enum Error {
     Tauri(#[from] tauri::Error),
     /// The store file exists but the last load couldn't read or parse it.
     /// Saving would overwrite it, so it's refused until a load succeeds
-    #[error("Store at \"{0}\" failed to load, refusing to overwrite it")]
+    #[error("Failed to load store at \"{0}\", refusing to overwrite it")]
     LoadFailed(PathBuf),
 }
 

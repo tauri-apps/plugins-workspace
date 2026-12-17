@@ -58,7 +58,7 @@ fn store_file_that_does_not_parse_is_not_overwritten() {
 
 #[cfg(unix)]
 #[test]
-fn store_file_that_can_not_be_read_is_not_overwritten() {
+fn store_file_that_cannot_be_read_is_not_overwritten() {
     use std::os::unix::fs::PermissionsExt;
 
     let app = app();
@@ -90,7 +90,7 @@ fn store_saves_again_after_a_successful_reload() {
     let path = dir.join("store.json");
     fs::write(&path, "not json").unwrap();
     let store = store(&app, &path);
-    assert!(store.save().is_err());
+    assert!(matches!(store.save(), Err(Error::LoadFailed(_))));
 
     fs::write(&path, r#"{ "key": "value" }"#).unwrap();
     store.reload().unwrap();
@@ -99,6 +99,27 @@ fn store_saves_again_after_a_successful_reload() {
 
     let saved: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     assert_eq!(saved, json!({ "key": "value", "other-key": "value" }));
+
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn create_new_starts_over_and_saves() {
+    let app = app();
+    let dir = temp_dir("create-new");
+    let path = dir.join("store.json");
+    fs::write(&path, "not json").unwrap();
+    let store = StoreBuilder::new(&app, &path)
+        .disable_auto_save()
+        .create_new()
+        .build()
+        .unwrap();
+
+    store.set("key", "value");
+    store.save().unwrap();
+
+    let saved: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    assert_eq!(saved, json!({ "key": "value" }));
 
     let _ = fs::remove_dir_all(dir);
 }

@@ -229,10 +229,18 @@ impl<R: Runtime> StoreBuilder<R> {
         );
 
         if !self.create_new {
-            if self.override_defaults {
-                let _ = store_inner.load_ignore_defaults();
+            let loaded = if self.override_defaults {
+                store_inner.load_ignore_defaults()
             } else {
-                let _ = store_inner.load();
+                store_inner.load()
+            };
+            if let Err(err) = loaded
+                && store_inner.load_failed
+            {
+                tracing::warn!(
+                    "failed to load store {:?}, it won't be saved until it loads: {err}",
+                    self.path
+                );
             }
         }
 
@@ -294,8 +302,7 @@ struct StoreInner<R: Runtime> {
     defaults: Option<HashMap<String, JsonValue>>,
     serialize_fn: SerializeFn,
     deserialize_fn: DeserializeFn,
-    /// The last load found a store file it couldn't read or parse,
-    /// so saving now would replace that file with what's in memory
+    /// The last load found a store file it couldn't read or parse
     load_failed: bool,
 }
 
@@ -319,9 +326,6 @@ impl<R: Runtime> StoreInner<R> {
     }
 
     /// Saves the store to disk at the store's `path`.
-    ///
-    /// Fails with [`Error::LoadFailed`](crate::Error::LoadFailed) if the last load
-    /// found a store file it couldn't read or parse.
     pub fn save(&self) -> crate::Result<()> {
         if self.load_failed {
             return Err(crate::Error::LoadFailed(self.path.clone()));
@@ -598,7 +602,9 @@ impl<R: Runtime> Store<R> {
     /// Saves the store to disk at the store's `path`.
     ///
     /// Fails with [`Error::LoadFailed`](crate::Error::LoadFailed) while the store file exists
-    /// but couldn't be read or parsed, see [`reload`](Self::reload) to retry.
+    /// but couldn't be read or parsed, so it's never overwritten with what's in memory.
+    /// Once the file is fixed, [`reload`](Self::reload) it to save again, or build the store
+    /// with [`StoreBuilder::create_new`] to start over.
     pub fn save(&self) -> crate::Result<()> {
         if let Some(sender) = self.auto_save_debounce_sender.lock().unwrap().take() {
             let _ = sender.send(AutoSaveMessage::Cancel);
