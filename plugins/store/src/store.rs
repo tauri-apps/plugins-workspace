@@ -450,17 +450,25 @@ impl<R: Runtime> StoreInner<R> {
 
 /// Writes `bytes` to a temp file next to `path`, syncs it, and renames it over `path`.
 ///
-/// A symlinked `path` is resolved first so the link is kept, and an existing file's
+/// A symlinked `path` is resolved first so the link is kept, and on Unix an existing file's
 /// permissions carry over to the new one. On failure the temp file is removed.
 fn write_atomically(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
     use std::sync::atomic::{AtomicU64, Ordering};
 
-    // two saves of the same store can run at once (auto save and `Store::save`)
+    // two stores can share a path, for example with `StoreBuilder::create_new`
     static COUNTER: AtomicU64 = AtomicU64::new(0);
 
     let target = match fs::symlink_metadata(path) {
-        Ok(metadata) if metadata.file_type().is_symlink() => fs::canonicalize(path)?,
+        Ok(metadata) if metadata.file_type().is_symlink() => match fs::canonicalize(path) {
+            Ok(target) => target,
+            // the link's target doesn't exist yet
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => path
+                .parent()
+                .expect("invalid store path")
+                .join(fs::read_link(path)?),
+            Err(err) => return Err(err),
+        },
         _ => path.to_path_buf(),
     };
     let parent = target.parent().expect("invalid store path");
@@ -473,6 +481,7 @@ fn write_atomically(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
         std::process::id(),
         COUNTER.fetch_add(1, Ordering::Relaxed)
     ));
+    #[cfg(unix)]
     let permissions = fs::metadata(&target).ok().map(|m| m.permissions());
 
     let result = (|| {
@@ -486,6 +495,7 @@ fn write_atomically(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
         }
         let mut file = options.open(&tmp)?;
         // the umask may have narrowed the mode above
+        #[cfg(unix)]
         if let Some(permissions) = permissions {
             file.set_permissions(permissions)?;
         }

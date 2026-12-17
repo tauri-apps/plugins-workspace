@@ -140,6 +140,31 @@ fn save_keeps_a_symlinked_store_file_a_symlink() {
     let _ = fs::remove_dir_all(dir);
 }
 
+#[cfg(unix)]
+#[test]
+fn save_creates_the_target_of_a_dangling_symlink() {
+    let app = app();
+    let dir = temp_dir("dangling-symlink");
+    let link = dir.join("store.json");
+    std::os::unix::fs::symlink("target.json", &link).unwrap();
+    let store = store(&app, &link);
+
+    store.set("key", "value");
+    store.save().unwrap();
+
+    assert!(
+        fs::symlink_metadata(&link)
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
+    let saved: serde_json::Value =
+        serde_json::from_slice(&fs::read(dir.join("target.json")).unwrap()).unwrap();
+    assert_eq!(saved, json!({ "key": "value" }));
+
+    let _ = fs::remove_dir_all(dir);
+}
+
 #[test]
 fn failed_save_removes_its_temp_file() {
     let app = app();
