@@ -59,6 +59,12 @@ fn main() {
 }
 ```
 
+On macOS 13 and later you can register the app as a login item through `SMAppService`. It then shows up under System Settings > General > Login Items. The app should run from a code-signed `.app` bundle, and launch arguments are not passed in this mode. On older macOS versions the plugin falls back to a Launch Agent. The launcher is ignored on other platforms.
+
+```rust
+tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::SMAppService, None)
+```
+
 Afterwards all the plugin's APIs are available through the JavaScript guest bindings:
 
 ```javascript
