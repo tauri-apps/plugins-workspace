@@ -267,7 +267,7 @@ pub struct BaseOptions {
 }
 
 #[tauri::command]
-pub fn create<R: Runtime>(
+pub async fn create<R: Runtime>(
     webview: Webview<R>,
     global_scope: GlobalScope<Entry>,
     command_scope: CommandScope<Entry>,
@@ -316,7 +316,7 @@ pub struct OpenOptions {
 }
 
 #[tauri::command]
-pub fn open<R: Runtime>(
+pub async fn open<R: Runtime>(
     webview: Webview<R>,
     global_scope: GlobalScope<Entry>,
     command_scope: CommandScope<Entry>,
@@ -410,7 +410,7 @@ pub struct MkdirOptions {
 }
 
 #[tauri::command]
-pub fn mkdir<R: Runtime>(
+pub async fn mkdir<R: Runtime>(
     webview: Webview<R>,
     global_scope: GlobalScope<Entry>,
     command_scope: CommandScope<Entry>,
@@ -667,7 +667,7 @@ pub async fn read_text_file<R: Runtime>(
 }
 
 #[tauri::command]
-pub fn read_text_file_lines<R: Runtime>(
+pub async fn read_text_file_lines<R: Runtime>(
     webview: Webview<R>,
     global_scope: GlobalScope<Entry>,
     command_scope: CommandScope<Entry>,
@@ -768,7 +768,7 @@ pub struct RemoveOptions {
 }
 
 #[tauri::command]
-pub fn remove<R: Runtime>(
+pub async fn remove<R: Runtime>(
     webview: Webview<R>,
     global_scope: GlobalScope<Entry>,
     command_scope: CommandScope<Entry>,
@@ -837,7 +837,7 @@ pub struct RenameOptions {
 }
 
 #[tauri::command]
-pub fn rename<R: Runtime>(
+pub async fn rename<R: Runtime>(
     webview: Webview<R>,
     global_scope: GlobalScope<Entry>,
     command_scope: CommandScope<Entry>,
@@ -995,7 +995,7 @@ fn get_fs_metadata<R: Runtime, F: FnOnce(&PathBuf) -> std::io::Result<std::fs::M
 }
 
 #[tauri::command]
-pub fn stat<R: Runtime>(
+pub async fn stat<R: Runtime>(
     webview: Webview<R>,
     global_scope: GlobalScope<Entry>,
     command_scope: CommandScope<Entry>,
@@ -1016,7 +1016,7 @@ pub fn stat<R: Runtime>(
 }
 
 #[tauri::command]
-pub fn lstat<R: Runtime>(
+pub async fn lstat<R: Runtime>(
     webview: Webview<R>,
     global_scope: GlobalScope<Entry>,
     command_scope: CommandScope<Entry>,
@@ -1036,7 +1036,7 @@ pub fn lstat<R: Runtime>(
 }
 
 #[tauri::command]
-pub fn fstat<R: Runtime>(webview: Webview<R>, rid: ResourceId) -> CommandResult<FileInfo> {
+pub async fn fstat<R: Runtime>(webview: Webview<R>, rid: ResourceId) -> CommandResult<FileInfo> {
     let file: std::sync::Arc<StdFileResource<R>> = webview.resources_table().get(rid)?;
     let metadata = StdFileResource::with_lock(&file, |file| file.metadata())
         .map_err(|e| format!("failed to get metadata of file with error: {e}"))?;
@@ -1252,7 +1252,7 @@ pub async fn write_text_file<R: Runtime>(
 }
 
 #[tauri::command]
-pub fn exists<R: Runtime>(
+pub async fn exists<R: Runtime>(
     webview: Webview<R>,
     global_scope: GlobalScope<Entry>,
     command_scope: CommandScope<Entry>,
