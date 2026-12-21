@@ -6,8 +6,10 @@ import { browser, expect } from '@wdio/globals'
 import {
   describePlugin,
   eventually,
+  itOn,
   platform,
-  tauri
+  tauri,
+  tauriError
 } from '../helpers/index.js'
 
 type DialogOutcome = { value: string } | { error: string }
@@ -18,6 +20,14 @@ function dialogOutcome(): Promise<DialogOutcome | null> {
 }
 
 describePlugin('dialog', { mobileOnly: true }, () => {
+  itOn('ios', 'rejects save when the file name is too long', async () => {
+    // iOS creates a file with this name before presenting the picker.
+    const error = await tauriError((api) =>
+      api.dialog.save({ defaultPath: 'x'.repeat(300) + '.pdf' })
+    )
+    expect(error).toContain('NSCocoaErrorDomain Code=514')
+  })
+
   it('resolves message with Ok after native confirmation', async () => {
     const title = 'Tauri e2e message dialog'
     const webview = (await browser.getAppiumContext()) as string

@@ -5,13 +5,10 @@
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use tauri::{
     AppHandle, Runtime, Webview,
-    plugin::{PluginApi, PluginHandle, mobile::PluginInvokeError},
+    plugin::{PluginApi, PluginHandle},
 };
 
-use crate::{
-    FileDialogBuilder, FilePath, MessageDialogBuilder, MessageDialogResult,
-    error::or_previous_result,
-};
+use crate::{FileDialogBuilder, FilePath, MessageDialogBuilder, MessageDialogResult};
 
 #[cfg(target_os = "android")]
 const PLUGIN_IDENTIFIER: &str = "app.tauri.dialog";
@@ -62,15 +59,6 @@ impl<R: Runtime> Dialog<R> {
     }
 }
 
-fn plugin_error_code(error: &crate::Error) -> Option<&str> {
-    match error {
-        crate::Error::PluginInvoke(PluginInvokeError::InvokeRejected(error)) => {
-            error.code.as_deref()
-        }
-        _ => None,
-    }
-}
-
 #[derive(Debug, Deserialize)]
 struct FilePickerResponse {
     files: Option<Vec<FilePath>>,
@@ -85,31 +73,23 @@ pub(crate) fn blocking_pick_files<R: Runtime>(
     dialog: FileDialogBuilder<R>,
     multiple: bool,
 ) -> crate::Result<Option<Vec<FilePath>>> {
-    let result = dialog.dialog.run(
+    let response: FilePickerResponse = dialog.dialog.run(
         dialog.origin.as_ref(),
         "showFilePicker",
         dialog.payload(multiple),
-    );
-    or_previous_result(
-        result.map(|r: FilePickerResponse| r.files),
-        None,
-        plugin_error_code,
-    )
+    )?;
+    Ok(response.files)
 }
 
 pub(crate) fn blocking_save_file<R: Runtime>(
     dialog: FileDialogBuilder<R>,
 ) -> crate::Result<Option<FilePath>> {
-    let result = dialog.dialog.run(
+    let response: SaveFileResponse = dialog.dialog.run(
         dialog.origin.as_ref(),
         "saveFileDialog",
         dialog.payload(false),
-    );
-    or_previous_result(
-        result.map(|r: SaveFileResponse| r.file),
-        None,
-        plugin_error_code,
-    )
+    )?;
+    Ok(response.file)
 }
 
 pub fn pick_file<R: Runtime, F: FnOnce(Option<FilePath>) + Send + 'static>(
@@ -144,16 +124,12 @@ struct ShowMessageDialogResponse {
 pub(crate) fn blocking_show_message_dialog<R: Runtime>(
     dialog: MessageDialogBuilder<R>,
 ) -> crate::Result<MessageDialogResult> {
-    let result = dialog.dialog.run(
+    let response: ShowMessageDialogResponse = dialog.dialog.run(
         dialog.origin.as_ref(),
         "showMessageDialog",
         dialog.payload(),
-    );
-    or_previous_result(
-        result.map(|r: ShowMessageDialogResponse| r.value.into()),
-        MessageDialogResult::default(),
-        plugin_error_code,
-    )
+    )?;
+    Ok(response.value.into())
 }
 
 /// Shows a message dialog

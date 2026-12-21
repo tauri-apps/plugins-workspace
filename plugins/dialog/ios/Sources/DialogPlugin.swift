@@ -263,7 +263,7 @@ class DialogPlugin: Plugin {
     let session = DialogSession(invoke: invoke) { (event: FilePickerEvent) -> Void in
       switch event {
       case .selected(let urls):
-        invoke.resolve(["file": urls.first!])
+        invoke.resolve(["file": urls.first])
       case .cancelled:
         invoke.resolve(["file": nil])
       case .error(let error):

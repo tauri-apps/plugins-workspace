@@ -7,7 +7,6 @@ package app.tauri.dialog
 import android.app.Activity
 import android.app.Dialog
 import android.content.Intent
-import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.webkit.MimeTypeMap
@@ -19,7 +18,6 @@ import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
-import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -94,16 +92,12 @@ class DialogPlugin(private val activity: Activity): Plugin(activity) {
   @ActivityCallback
   fun filePickerResult(invoke: Invoke, result: ActivityResult) {
     try {
-      when (result.resultCode) {
-        Activity.RESULT_OK -> {
-          val callResult = createPickFilesResult(result.data)
-          invoke.resolve(callResult)
-        }
-        Activity.RESULT_CANCELED -> {
-          invoke.resolve(createPickFilesResult(null))
-        }
-        else -> invoke.reject("Failed to pick files")
+      val files = when (result.resultCode) {
+        Activity.RESULT_OK -> pickedFiles(result.data)
+        Activity.RESULT_CANCELED -> null
+        else -> return invoke.reject("Failed to pick files")
       }
+      invoke.resolveObject(mapOf("files" to files))
     } catch (ex: java.lang.Exception) {
       val message = ex.message ?: "Failed to read file pick result"
       Logger.error(message)
@@ -111,24 +105,12 @@ class DialogPlugin(private val activity: Activity): Plugin(activity) {
     }
   }
 
-  private fun createPickFilesResult(data: Intent?): JSObject {
-    val callResult = JSObject()
-    if (data == null) {
-      callResult.put("files", null)
-      return callResult
+  private fun pickedFiles(data: Intent?): List<String>? {
+    val clipData = data?.clipData ?: return data?.data?.let { listOf(it.toString()) }
+    return List(clipData.itemCount) { index ->
+      val uri = requireNotNull(clipData.getItemAt(index).uri) { "Missing URI for selected file" }
+      uri.toString()
     }
-    val uris: MutableList<String?> = ArrayList()
-    if (data.clipData == null) {
-      val uri: Uri? = data.data
-      uris.add(uri?.toString())
-    } else {
-      for (i in 0 until data.clipData!!.itemCount) {
-        val uri: Uri = data.clipData!!.getItemAt(i).uri
-        uris.add(uri.toString())
-      }
-    }
-    callResult.put("files", JSArray.from(uris.toTypedArray()))
-    return callResult
   }
 
   private fun parseFiltersOption(filters: Array<Filter>): Array<String> {
@@ -258,25 +240,12 @@ class DialogPlugin(private val activity: Activity): Plugin(activity) {
   @ActivityCallback
   fun saveFileDialogResult(invoke: Invoke, result: ActivityResult) {
     try {
-      when (result.resultCode) {
-        Activity.RESULT_OK -> {
-          val callResult = JSObject()
-          val intent: Intent? = result.data
-          if (intent != null) {
-            val uri = intent.data
-            if (uri != null) {
-              callResult.put("file", uri.toString())
-            }
-          }
-          invoke.resolve(callResult)
-        }
-        Activity.RESULT_CANCELED -> {
-          val callResult = JSObject()
-          callResult.put("file", null)
-          invoke.resolve(callResult)
-        }
-        else -> invoke.reject("Failed to pick files")
+      val file = when (result.resultCode) {
+        Activity.RESULT_OK -> result.data?.data?.toString()
+        Activity.RESULT_CANCELED -> null
+        else -> return invoke.reject("Failed to pick save file")
       }
+      invoke.resolveObject(mapOf("file" to file))
     } catch (ex: java.lang.Exception) {
       val message = ex.message ?: "Failed to read file pick result"
       Logger.error(message)

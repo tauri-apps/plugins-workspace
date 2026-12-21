@@ -9,4 +9,6 @@ On Android, file and save dialogs with an origin fail with an error message cont
 
 Added `FileDialogBuilder::set_origin` and `MessageDialogBuilder::origin` on mobile, so Rust callers can choose a dialog's origin. Without an origin, the existing behavior is preserved: iOS uses the controller of the most recently registered webview; Android message dialogs use the activity the plugin was created with, while file and save dialogs use the plugin manager's oldest surviving activity.
 
-Cancelling a file dialog still returns `null`, and other failures keep their previous result: `null` for file dialogs, and `Cancel` for message dialogs. Requires the `PluginHandle::run_mobile_plugin_with_webview` API from `tauri`.
+On Android and iOS, native dialog and bridge errors now reject the promises returned by `open`, `save`, `message`, `ask` and `confirm`. Previously, these failures could look like cancellations. Cancelling a file dialog still returns `null`. With the default button labels, cancelling a message dialog returns `Cancel` and declining `ask` or `confirm` returns `false`.
+
+Requires the `PluginHandle::run_mobile_plugin_with_webview` API from `tauri`.

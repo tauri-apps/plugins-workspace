@@ -135,11 +135,7 @@ public class FilePickerController: NSObject {
 
 extension FilePickerController: UIDocumentPickerDelegate {
 	public func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-		do {
-			self.plugin.onFilePickerEvent(controller, .selected(urls))
-		} catch {
-			self.plugin.onFilePickerEvent(controller, .error("Failed to create a temporary copy of the file"))
-		}
+		self.plugin.onFilePickerEvent(controller, .selected(urls))
 	}
 
 	public func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
