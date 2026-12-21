@@ -22,7 +22,7 @@ use windows_sys::Win32::{
         DestroyWindow, FindWindowW, GWL_STYLE, GWLP_USERDATA, GetWindowThreadProcessId,
         RegisterClassExW, SMTO_NORMAL, SendMessageTimeoutW, WINDOW_LONG_PTR_INDEX, WM_COPYDATA,
         WM_CREATE, WM_DESTROY, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
-        WS_EX_TRANSPARENT, WS_OVERLAPPED, WS_POPUP, WS_VISIBLE,
+        WS_EX_TRANSPARENT, WS_OVERLAPPED, WS_POPUP,
     },
 };
 
@@ -284,10 +284,10 @@ fn create_event_target_window<R: Runtime>(
         SetWindowLongPtrW(
             hwnd,
             GWL_STYLE,
-            // The window technically has to be visible to receive WM_PAINT messages (which are used
-            // for delivering events during resizes), but it isn't displayed to the user because of
-            // the LAYERED style.
-            (WS_VISIBLE | WS_POPUP) as isize,
+            // Not WS_VISIBLE: this window only receives WM_COPYDATA, which works on hidden windows,
+            // and FindWindowW finds hidden windows too. A visible window, even a layered one,
+            // shows up as an empty entry in screen sharing pickers.
+            WS_POPUP as isize,
         );
         hwnd
     }
