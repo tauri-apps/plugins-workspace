@@ -19,10 +19,9 @@ use windows_sys::Win32::{
     },
     UI::WindowsAndMessaging::{
         self as w32wm, AllowSetForegroundWindow, CREATESTRUCTW, CreateWindowExW, DefWindowProcW,
-        DestroyWindow, FindWindowW, GWL_STYLE, GWLP_USERDATA, GetWindowThreadProcessId,
+        DestroyWindow, FindWindowExW, GWLP_USERDATA, GetWindowThreadProcessId, HWND_MESSAGE,
         RegisterClassExW, SMTO_NORMAL, SendMessageTimeoutW, WINDOW_LONG_PTR_INDEX, WM_COPYDATA,
-        WM_CREATE, WM_DESTROY, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
-        WS_EX_TRANSPARENT, WS_OVERLAPPED, WS_POPUP, WS_VISIBLE,
+        WM_CREATE, WM_DESTROY, WNDCLASSEXW,
     },
 };
 
@@ -99,7 +98,14 @@ pub fn init<R: Runtime>(callback: Box<SingleInstanceCallback<R>>) -> TauriPlugin
                     // Poll with a bounded retry before giving up on message delivery.
                     let mut hwnd = std::ptr::null_mut();
                     for _ in 0..40 {
-                        hwnd = FindWindowW(class_name.as_ptr(), window_name.as_ptr());
+                        // Null parent and child handles search both message-only windows and
+                        // the top-level windows used by older plugin versions.
+                        hwnd = FindWindowExW(
+                            std::ptr::null_mut(),
+                            std::ptr::null_mut(),
+                            class_name.as_ptr(),
+                            window_name.as_ptr(),
+                        );
                         if !hwnd.is_null() {
                             break;
                         }
@@ -257,39 +263,20 @@ fn create_event_target_window<R: Runtime>(
 
         RegisterClassExW(&class);
 
-        let hwnd = CreateWindowExW(
-            WS_EX_NOACTIVATE
-            | WS_EX_TRANSPARENT
-            | WS_EX_LAYERED
-            // WS_EX_TOOLWINDOW prevents this window from ever showing up in the taskbar, which
-            // we want to avoid. If you remove this style, this window won't show up in the
-            // taskbar *initially*, but it can show up at some later point. This can sometimes
-            // happen on its own after several hours have passed, although this has proven
-            // difficult to reproduce. Alternatively, it can be manually triggered by killing
-            // `explorer.exe` and then starting the process back up.
-            // It is unclear why the bug is triggered by waiting for several hours.
-            | WS_EX_TOOLWINDOW,
+        CreateWindowExW(
+            0,
             class_name.as_ptr(),
             window_name.as_ptr(),
-            WS_OVERLAPPED,
             0,
             0,
             0,
             0,
-            std::ptr::null_mut(),
+            0,
+            HWND_MESSAGE,
             std::ptr::null_mut(),
             GetModuleHandleW(std::ptr::null()),
             userdata as _,
-        );
-        SetWindowLongPtrW(
-            hwnd,
-            GWL_STYLE,
-            // The window technically has to be visible to receive WM_PAINT messages (which are used
-            // for delivering events during resizes), but it isn't displayed to the user because of
-            // the LAYERED style.
-            (WS_VISIBLE | WS_POPUP) as isize,
-        );
-        hwnd
+        )
     }
 }
 
