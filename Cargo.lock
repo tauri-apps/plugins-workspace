@@ -7017,6 +7017,7 @@ dependencies = [
  "serde_repr",
  "tauri",
  "tauri-plugin",
+ "tauri-winrt-notification",
  "thiserror 2.0.21",
  "time",
  "url",

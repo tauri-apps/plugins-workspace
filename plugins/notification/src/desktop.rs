@@ -431,7 +431,7 @@ mod imp {
         ///   .run(tauri::generate_context!("test/tauri.conf.json"))
         ///   .expect("error while running tauri application");
         /// ```
-        #[cfg(any(windows, target_os = "macos", feature = "windows7-compat"))]
+        #[cfg(any(target_os = "macos", all(not(windows), feature = "windows7-compat")))]
         pub fn show(self) -> crate::Result<()> {
             let notification = self.build()?;
             tauri::async_runtime::spawn(async move {
@@ -439,6 +439,43 @@ mod imp {
             });
 
             Ok(())
+        }
+
+        /// Shows the notification.
+        ///
+        /// Nothing listens to this notification, so the toast is shown without event handlers.
+        /// `notify-rust` always registers `Activated` and `Dismissed` handlers on its toasts, and
+        /// each toast with handlers leaves handles open in the process. The toast is otherwise
+        /// the one `notify-rust` builds.
+        #[cfg(windows)]
+        pub fn show(self) -> crate::Result<()> {
+            use tauri_winrt_notification::{Duration, Sound, Toast};
+
+            let app_id = self.app_id()?;
+            tauri::async_runtime::spawn(async move {
+                let sound = self.sound.and_then(|sound| sound.parse::<Sound>().ok());
+                let _ = Toast::new(app_id.as_deref().unwrap_or(Toast::POWERSHELL_APP_ID))
+                    .title(self.title.as_deref().unwrap_or_default())
+                    .text1("")
+                    .text2(self.body.as_deref().unwrap_or_default())
+                    .sound(sound)
+                    .duration(Duration::Short)
+                    .show();
+            });
+
+            Ok(())
+        }
+
+        /// The `System.AppUserModel.ID` of the notification: the app's identifier, but only when
+        /// running the installed app.
+        #[cfg(windows)]
+        fn app_id(&self) -> crate::Result<Option<String>> {
+            let exe = tauri::utils::platform::current_exe()?;
+            let exe_dir = exe.parent().expect("failed to get exe directory");
+            let curr_dir = exe_dir.display().to_string();
+            let installed = !(curr_dir.ends_with(format!("{SEP}target{SEP}debug").as_str())
+                || curr_dir.ends_with(format!("{SEP}target{SEP}release").as_str()));
+            Ok(installed.then(|| self.identifier.clone()))
         }
 
         /// Shows the notification on the connection `shared` keeps open. When `report` is set,
@@ -485,6 +522,8 @@ mod imp {
         }
 
         fn build(self) -> crate::Result<notify_rust::Notification> {
+            #[cfg(windows)]
+            let app_id = self.app_id()?;
             let mut notification = notify_rust::Notification::new();
             for (id, title) in &self.actions {
                 notification.action(id, title);
@@ -504,16 +543,8 @@ mod imp {
                 notification.sound_name(&sound);
             }
             #[cfg(windows)]
-            {
-                let exe = tauri::utils::platform::current_exe()?;
-                let exe_dir = exe.parent().expect("failed to get exe directory");
-                let curr_dir = exe_dir.display().to_string();
-                // set the notification's System.AppUserModel.ID only when running the installed app
-                if !(curr_dir.ends_with(format!("{SEP}target{SEP}debug").as_str())
-                    || curr_dir.ends_with(format!("{SEP}target{SEP}release").as_str()))
-                {
-                    notification.app_id(&self.identifier);
-                }
+            if let Some(app_id) = app_id {
+                notification.app_id(&app_id);
             }
             #[cfg(target_os = "macos")]
             {

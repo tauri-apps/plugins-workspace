@@ -53,6 +53,9 @@ notify-rust = "4.18"
 [target."cfg(any(target_os = \"linux\", target_os = \"dragonfly\", target_os = \"freebsd\", target_os = \"openbsd\", target_os = \"netbsd\"))".dependencies]
 zbus = "5"
 
+[target."cfg(windows)".dependencies]
+tauri-winrt-notification = "0.8"
+
 [features]
 # Deprecated: tauri 2.12 no longer supports Windows 7, so this feature does nothing.
 windows7-compat = []
