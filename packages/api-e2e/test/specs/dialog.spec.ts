@@ -19,6 +19,28 @@ function dialogOutcome(): Promise<DialogOutcome | null> {
   return tauri(() => (window as DialogPage).__e2eDialog ?? null)
 }
 
+// A previous spec can leave multiple native alerts over the app.
+async function dismissIosAlerts(webview: string): Promise<void> {
+  await browser.switchAppiumContext('NATIVE_APP')
+  try {
+    await browser.waitUntil(
+      async () => {
+        try {
+          await browser.dismissAlert()
+          return false
+        } catch (error) {
+          if (error instanceof Error && error.name === 'no such alert')
+            return true
+          throw error
+        }
+      },
+      { timeout: 10_000, timeoutMsg: 'could not clear pending iOS alerts' }
+    )
+  } finally {
+    await browser.switchAppiumContext(webview)
+  }
+}
+
 describePlugin('dialog', { mobileOnly: true }, () => {
   itOn('ios', 'rejects save when the file name is too long', async () => {
     // iOS creates a file with this name before presenting the picker.
@@ -31,6 +53,9 @@ describePlugin('dialog', { mobileOnly: true }, () => {
   it('resolves message with Ok after native confirmation', async () => {
     const title = 'Tauri e2e message dialog'
     const webview = (await browser.getAppiumContext()) as string
+    if (platform === 'ios') {
+      await dismissIosAlerts(webview)
+    }
 
     // Let the script return while the alert is still waiting for a native tap.
     await tauri((api, title) => {
