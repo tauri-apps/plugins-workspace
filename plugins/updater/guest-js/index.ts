@@ -23,8 +23,15 @@ interface CheckOptions {
   timeout?: number
   /**
    * A proxy url to be used when checking and downloading updates.
+   * Ignored when {@linkcode noProxy} is `true`.
    */
   proxy?: string
+  /**
+   * Disable all proxies, including system proxies and {@linkcode proxy}, when checking and downloading updates.
+   *
+   * @since 2.15.0
+   */
+  noProxy?: boolean
   /**
    * Target identifier for the running application. This is sent to the backend.
    */
@@ -178,6 +185,7 @@ class Update extends Resource {
    *
    * - **Windows:** This function exits the app after launching the updater installer successfully
    * - **macOS / Linux:** You need to relaunch the app to run the newly install version
+   * - **Android / iOS / BSD:** Unsupported, rejects with an unsupported OS error. Updates can still be checked and downloaded there with a custom `target`, but not installed.
    *
    * @example
    * ```typescript
@@ -214,6 +222,7 @@ class Update extends Resource {
    *
    * - **Windows:** This function exits the app after launching the updater installer successfully
    * - **macOS / Linux:** You need to relaunch the app to run the newly install version
+   * - **Android / iOS / BSD:** Unsupported, rejects with an unsupported OS error. Updates can still be checked and downloaded there with a custom `target`, but not installed.
    *
    * @example
    * ```typescript
@@ -279,7 +288,7 @@ class Update extends Resource {
  * }
  * ```
  *
- * @param options The headers, timeout, proxy and target to use for the update check request.
+ * @param options The headers, timeout, proxy, noProxy and target to use for the update check request.
  *
  * @returns A promise resolving to the available {@linkcode Update}, or `null` when no update is available.
  *

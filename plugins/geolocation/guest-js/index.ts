@@ -122,6 +122,10 @@ export type PositionOptions = {
 /**
  * Registers a callback that is invoked with the device's position whenever it changes, similar to the W3C `navigator.geolocation.watchPosition` API. Pass the returned id to {@link clearWatch} to stop watching.
  *
+ * #### Platform-specific
+ *
+ * - **Windows / Linux / macOS:** Not implemented. Resolves to a watcher id, but the callback is never called.
+ *
  * @example
  * ```typescript
  * import { watchPosition } from '@tauri-apps/plugin-geolocation';
@@ -164,6 +168,10 @@ export async function watchPosition(
 /**
  * Returns the device's current position, similar to the W3C `navigator.geolocation.getCurrentPosition` API.
  *
+ * #### Platform-specific
+ *
+ * - **Windows / Linux / macOS:** Not implemented. Resolves to a placeholder {@link Position} with `timestamp`, `latitude`, `longitude` and `accuracy` set to `0` and the other coordinates set to `null`, without reading the real location.
+ *
  * @example
  * ```typescript
  * import { getCurrentPosition } from '@tauri-apps/plugin-geolocation';
@@ -203,6 +211,10 @@ export async function clearWatch(channelId: number): Promise<void> {
 /**
  * Returns the current state of the geolocation permissions. Rejects if location services are disabled on the device.
  *
+ * #### Platform-specific
+ *
+ * - **Windows / Linux / macOS:** Not implemented. Always resolves to `'prompt'` for both permissions.
+ *
  * @example
  * ```typescript
  * import { checkPermissions } from '@tauri-apps/plugin-geolocation';
@@ -218,6 +230,10 @@ export async function checkPermissions(): Promise<PermissionStatus> {
 
 /**
  * Requests the given geolocation permissions, prompting the user if needed. Rejects if location services are disabled on the device.
+ *
+ * #### Platform-specific
+ *
+ * - **Windows / Linux / macOS:** Not implemented. Doesn't prompt the user and always resolves to `'prompt'` for both permissions.
  *
  * @example
  * ```typescript

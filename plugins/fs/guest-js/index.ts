@@ -1444,6 +1444,12 @@ async function watchInternal(
  * Events that happen within the `delayMs` window are grouped and delivered in a single callback call.
  * Requires the `watch` Cargo feature of the Rust plugin to be enabled.
  *
+ * On Windows and macOS, `watch` first records an ID for every file and directory under the
+ * watched paths (the whole tree with `recursive: true`), which it uses to match renames.
+ * On Windows this opens each entry, and on macOS it reads each entry's metadata, so starting
+ * `watch` on a large folder or a network drive can take a long time.
+ * `watchImmediate` doesn't do this.
+ *
  * @example
  * ```typescript
  * import { watch, BaseDirectory } from '@tauri-apps/plugin-fs';

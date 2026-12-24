@@ -109,7 +109,11 @@ export interface ScanOptions {
    */
   formats?: Format[]
   /**
-   * Whether to show the camera in a small window instead of taking over the whole screen. Defaults to `false`.
+   * Whether to show the camera preview behind the webview instead of on top of it. Defaults to `false`.
+   *
+   * When `true`, the webview background is made transparent while scanning and the camera preview is placed
+   * behind it, so your page stays visible and can draw its own UI over the camera. Leave transparent areas in
+   * your page for the camera to show through. When `false`, the camera preview covers the webview.
    */
   windowed?: boolean
 }

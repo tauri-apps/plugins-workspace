@@ -45,6 +45,7 @@ pub(crate) async fn check<R: Runtime>(
     headers: Option<Vec<(String, String)>>,
     timeout: Option<u64>,
     proxy: Option<String>,
+    no_proxy: Option<bool>,
     target: Option<String>,
 ) -> Result<Option<Metadata>> {
     let mut builder = webview.updater_builder();
@@ -56,7 +57,9 @@ pub(crate) async fn check<R: Runtime>(
     if let Some(timeout) = timeout {
         builder = builder.timeout(Duration::from_millis(timeout));
     }
-    if let Some(ref proxy) = proxy {
+    if no_proxy == Some(true) {
+        builder = builder.no_proxy();
+    } else if let Some(ref proxy) = proxy {
         let url = Url::parse(proxy.as_str())?;
         builder = builder.proxy(url);
     }
