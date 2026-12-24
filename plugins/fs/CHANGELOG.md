@@ -1,5 +1,25 @@
 # Changelog
 
+## [2.9.0]
+
+- [`31c6cadb`](https://github.com/tauri-apps/plugins-workspace/commit/31c6cadbe0978e96bb6e4f7a98cba22e03d40feb) ([#3886](https://github.com/tauri-apps/plugins-workspace/pull/3886) by [@astytimestwo](https://github.com/tauri-apps/plugins-workspace/../../astytimestwo)) Run `create`, `open`, `mkdir`, `remove`, `rename`, `stat`, `lstat`, `fstat`, `exists`, `read_text_file_lines` and `watch` as async commands, so they no longer run on the main thread. A path that is slow to answer, such as a file on an offline network share, no longer freezes the window.
+- [`f820edc5`](https://github.com/tauri-apps/plugins-workspace/commit/f820edc59828911529c337425bfad82e3f355c41) ([#3535](https://github.com/tauri-apps/plugins-workspace/pull/3535) by [@Legend-Master](https://github.com/tauri-apps/plugins-workspace/../../Legend-Master)) Include `fs:allow-size` in `fs:read-all`
+- [`f820edc5`](https://github.com/tauri-apps/plugins-workspace/commit/f820edc59828911529c337425bfad82e3f355c41) ([#3535](https://github.com/tauri-apps/plugins-workspace/pull/3535) by [@Legend-Master](https://github.com/tauri-apps/plugins-workspace/../../Legend-Master)) Changed `fs:default` to include `allow-app-read-recursive` instead of `read-app-specific-dirs-recursive`, which now includes the following additional permissions:
+    
+    - `stat`
+    - `lstat`
+    - `fstat`
+    - `size`
+    
+    and
+    
+    - `open`
+    - `read`
+    - `seek`
+    - `watch`
+    
+    Deprecated `read-app-specific-dirs-recursive`.
+
 ## [2.8.0]
 
 - [`a8370474`](https://github.com/tauri-apps/plugins-workspace/commit/a83704743caaae92ec537d8f2ef667a518b137be) ([#3815](https://github.com/tauri-apps/plugins-workspace/pull/3815) by [@lucasfernog](https://github.com/tauri-apps/plugins-workspace/../../lucasfernog)) Update MSRV to 1.94.

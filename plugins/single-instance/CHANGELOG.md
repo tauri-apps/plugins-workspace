@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.6.0]
+
+- [`50ebde6e`](https://github.com/tauri-apps/plugins-workspace/commit/50ebde6e508444cb3954e7a4e5f90ff448c99f7c) ([#3825](https://github.com/tauri-apps/plugins-workspace/pull/3825) by [@Legend-Master](https://github.com/tauri-apps/plugins-workspace/../../Legend-Master)) Update MSRV to 1.94.
+- [`dbddc283`](https://github.com/tauri-apps/plugins-workspace/commit/dbddc283052e75d29e5221ad8df5d962171afdbd) ([#3848](https://github.com/tauri-apps/plugins-workspace/pull/3848) by [@sheridans](https://github.com/tauri-apps/plugins-workspace/../../sheridans)) Support FreeBSD using the existing D-Bus implementation.
+- [`9d551919`](https://github.com/tauri-apps/plugins-workspace/commit/9d55191909bf4cc4f7ccd255feb3c4c055981c9e) ([#3890](https://github.com/tauri-apps/plugins-workspace/pull/3890) by [@atunfrito](https://github.com/tauri-apps/plugins-workspace/../../atunfrito)) On Windows, the single-instance plugin uses a message-only window, so its internal `<identifier>-siw` window stays out of screen sharing pickers and top-level window enumerations.
+- [`50ebde6e`](https://github.com/tauri-apps/plugins-workspace/commit/50ebde6e508444cb3954e7a4e5f90ff448c99f7c) ([#3825](https://github.com/tauri-apps/plugins-workspace/pull/3825) by [@Legend-Master](https://github.com/tauri-apps/plugins-workspace/../../Legend-Master)) Update dependency `tauri` to 2.13.
+
+### Dependencies
+
+- Upgraded to `deep-link@2.7.0`
+
 ## [2.5.5]
 
 - [`aedd883c`](https://github.com/tauri-apps/plugins-workspace/commit/aedd883cf318947e3d8915db2ec7caa77e7a90d0) ([#3482](https://github.com/tauri-apps/plugins-workspace/pull/3482) by [@JGuest121](https://github.com/tauri-apps/plugins-workspace/../../JGuest121)) Release the single instance lock in `AppHandle::cleanup_before_exit`, right before the process exits or restarts, instead of on `RunEvent::Exit`. The app now remains the single instance while your own `RunEvent::Exit` handler runs. `destroy` can still release the lock earlier.
