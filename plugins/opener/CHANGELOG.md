@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.8.0]
+
+- [`50ebde6e`](https://github.com/tauri-apps/plugins-workspace/commit/50ebde6e508444cb3954e7a4e5f90ff448c99f7c) ([#3825](https://github.com/tauri-apps/plugins-workspace/pull/3825) by [@Legend-Master](https://github.com/tauri-apps/plugins-workspace/../../Legend-Master)) Update MSRV to 1.94.
+- [`50ebde6e`](https://github.com/tauri-apps/plugins-workspace/commit/50ebde6e508444cb3954e7a4e5f90ff448c99f7c) ([#3825](https://github.com/tauri-apps/plugins-workspace/pull/3825) by [@Legend-Master](https://github.com/tauri-apps/plugins-workspace/../../Legend-Master)) Update dependency `tauri` to 2.13.
+
 ## [2.7.3]
 
 - [`74a44c1d`](https://github.com/tauri-apps/plugins-workspace/commit/74a44c1d5694324b7fb9ba5ee9271a3096da9387) ([#3739](https://github.com/tauri-apps/plugins-workspace/pull/3739) by [@ericroberts](https://github.com/tauri-apps/plugins-workspace/../../ericroberts)) Fixed automatic link opening to respect `<base target="_blank">` when the link has no explicit `target` attribute.

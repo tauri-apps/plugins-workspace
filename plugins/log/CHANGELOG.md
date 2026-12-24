@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.11.0]
+
+- [`441aa4fa`](https://github.com/tauri-apps/plugins-workspace/commit/441aa4fa8b2cdaab4035b00ee5d2293ca3e71880) ([#3865](https://github.com/tauri-apps/plugins-workspace/pull/3865) by [@Legend-Master](https://github.com/tauri-apps/plugins-workspace/../../Legend-Master)) Added `Target::level()` and `Target::level_for()` to set per-output levels. Global log levels and filters still apply.
+- [`50ebde6e`](https://github.com/tauri-apps/plugins-workspace/commit/50ebde6e508444cb3954e7a4e5f90ff448c99f7c) ([#3825](https://github.com/tauri-apps/plugins-workspace/pull/3825) by [@Legend-Master](https://github.com/tauri-apps/plugins-workspace/../../Legend-Master)) Update MSRV to 1.94.
+- [`50ebde6e`](https://github.com/tauri-apps/plugins-workspace/commit/50ebde6e508444cb3954e7a4e5f90ff448c99f7c) ([#3825](https://github.com/tauri-apps/plugins-workspace/pull/3825) by [@Legend-Master](https://github.com/tauri-apps/plugins-workspace/../../Legend-Master)) Update dependency `tauri` to 2.13.
+
 ## [2.10.2]
 
 - [`92e47a1c`](https://github.com/tauri-apps/plugins-workspace/commit/92e47a1c08660d58dbfde55f51fd18d9d23ab0d7) ([#3718](https://github.com/tauri-apps/plugins-workspace/pull/3718) by [@h55n](https://github.com/tauri-apps/plugins-workspace/../../h55n)) Fixed `RotationStrategy::KeepSome` never deleting `.log.bak` files created by same-second rotations, so the log directory could grow past the configured cap. Same-second rotations now pick a unique `<name>_<date>_<n>.log` name instead of overwriting the existing `.log.bak`, and the cleanup counts legacy `.log.bak` files against the keep cap.
