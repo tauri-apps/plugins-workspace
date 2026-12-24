@@ -172,6 +172,33 @@ pub struct Output {
     pub stderr: Vec<u8>,
 }
 
+/// Returns the directory of the sidecars, given the directory of the current executable.
+///
+/// Sidecars are copied to `target/<profile>`, next to the app executable. Test executables are
+/// built elsewhere, depending on Cargo's build-dir layout:
+/// - `target/<profile>/deps/<test>` before Rust 1.100
+/// - `target/<profile>/build/<pkg>/<hash>/out/<test>` since Rust 1.100
+fn sidecar_base_dir(exe_dir: &Path) -> &Path {
+    if !exe_dir.ends_with("out") && !exe_dir.ends_with("deps") {
+        return exe_dir;
+    }
+
+    let profile_dir = exe_dir
+        .ancestors()
+        .nth(3)
+        .filter(|dir| dir.ends_with("build"))
+        .and_then(Path::parent);
+    if let Some(profile_dir) = profile_dir {
+        return profile_dir;
+    }
+
+    if exe_dir.ends_with("deps") {
+        return exe_dir.parent().unwrap_or(exe_dir);
+    }
+
+    exe_dir
+}
+
 fn relative_command_path(command: &Path) -> crate::Result<PathBuf> {
     let exe_path = platform::current_exe()?;
 
@@ -179,14 +206,7 @@ fn relative_command_path(command: &Path) -> crate::Result<PathBuf> {
         .parent()
         .ok_or(crate::Error::CurrentExeHasNoParent)?;
 
-    // If a test is being run, the executable is in the "deps" directory, so we need to go up one level.
-    let base_dir = if exe_dir.ends_with("deps") {
-        exe_dir.parent().unwrap_or(exe_dir)
-    } else {
-        exe_dir
-    };
-
-    let mut command_path = base_dir.join(command);
+    let mut command_path = sidecar_base_dir(exe_dir).join(command);
 
     #[cfg(windows)]
     {
@@ -613,14 +633,56 @@ mod tests {
     use super::*;
 
     #[test]
+    fn sidecar_base_dir_old_layout() {
+        assert_eq!(
+            sidecar_base_dir(Path::new("/app/target/debug/deps")),
+            Path::new("/app/target/debug")
+        );
+    }
+
+    #[test]
+    fn sidecar_base_dir_new_layout() {
+        assert_eq!(
+            sidecar_base_dir(Path::new(
+                "/app/target/debug/build/app/63ba68eead531e35/out"
+            )),
+            Path::new("/app/target/debug")
+        );
+        assert_eq!(
+            sidecar_base_dir(Path::new(
+                "/app/target/debug/build/app/63ba68eead531e35/deps"
+            )),
+            Path::new("/app/target/debug")
+        );
+    }
+
+    #[test]
+    fn sidecar_base_dir_new_layout_with_target_triple() {
+        assert_eq!(
+            sidecar_base_dir(Path::new(
+                "/app/target/x86_64-pc-windows-msvc/release/build/app/63ba68eead531e35/out"
+            )),
+            Path::new("/app/target/x86_64-pc-windows-msvc/release")
+        );
+    }
+
+    #[test]
+    fn sidecar_base_dir_installed_app() {
+        assert_eq!(
+            sidecar_base_dir(Path::new("/opt/app/bin")),
+            Path::new("/opt/app/bin")
+        );
+        assert_eq!(sidecar_base_dir(Path::new("/build")), Path::new("/build"));
+        assert_eq!(
+            sidecar_base_dir(Path::new("/home/u/build/proj/x/bin")),
+            Path::new("/home/u/build/proj/x/bin")
+        );
+    }
+
+    #[test]
     fn relative_command_path_resolves() {
-        let cwd_parent = platform::current_exe()
-            .unwrap()
-            .parent()
-            .unwrap()
-            .parent() // Go up once more to get out of the "deps" directory
-            .unwrap()
-            .to_owned();
+        let cwd_parent =
+            sidecar_base_dir(platform::current_exe().unwrap().parent().unwrap()).to_owned();
         assert_eq!(
             relative_command_path(Path::new("Tauri.Example")).unwrap(),
             cwd_parent.join(if cfg!(windows) {
