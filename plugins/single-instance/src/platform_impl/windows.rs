@@ -6,8 +6,9 @@
 use crate::semver_compat::semver_compat_string;
 
 use crate::{SingleInstanceCallback, manage_instance_lock};
+use std::sync::mpsc;
 use tauri::{
-    AppHandle, Resource, Runtime,
+    Resource, Runtime,
     plugin::{self, TauriPlugin},
 };
 use windows_sys::Win32::{
@@ -54,22 +55,17 @@ impl Drop for InstanceLock {
     }
 }
 
-struct UserData<R: Runtime> {
-    app: AppHandle<R>,
-    callback: Box<SingleInstanceCallback<R>>,
+struct UserData {
+    forward: mpsc::Sender<(Vec<String>, String)>,
 }
 
-impl<R: Runtime> UserData<R> {
+impl UserData {
     unsafe fn from_hwnd_raw(hwnd: HWND) -> *mut Self {
         unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut Self }
     }
 
-    unsafe fn from_hwnd<'a>(hwnd: HWND) -> &'a mut Self {
-        unsafe { &mut *Self::from_hwnd_raw(hwnd) }
-    }
-
-    fn run_callback(&mut self, args: Vec<String>, cwd: String) {
-        (self.callback)(&self.app, args, cwd)
+    unsafe fn from_hwnd<'a>(hwnd: HWND) -> &'a Self {
+        unsafe { &*Self::from_hwnd_raw(hwnd) }
     }
 }
 
@@ -166,12 +162,18 @@ pub fn init<R: Runtime>(callback: Box<SingleInstanceCallback<R>>) -> TauriPlugin
                     std::process::exit(0);
                 }
             } else {
-                let userdata = UserData {
-                    app: app.clone(),
-                    callback,
-                };
-                let userdata = Box::into_raw(Box::new(userdata));
-                let hwnd = create_event_target_window::<R>(&class_name, &window_name, userdata);
+                let (forward, forwarded) = mpsc::channel::<(Vec<String>, String)>();
+                let app_handle = app.clone();
+                let mut callback = callback;
+                std::thread::Builder::new()
+                    .name("single-instance".into())
+                    .spawn(move || {
+                        for (args, cwd) in forwarded {
+                            callback(&app_handle, args, cwd);
+                        }
+                    })?;
+                let userdata = Box::into_raw(Box::new(UserData { forward }));
+                let hwnd = create_event_target_window(&class_name, &window_name, userdata);
                 manage_instance_lock(
                     app,
                     InstanceLock {
@@ -186,7 +188,7 @@ pub fn init<R: Runtime>(callback: Box<SingleInstanceCallback<R>>) -> TauriPlugin
         .build()
 }
 
-unsafe extern "system" fn single_instance_window_proc<R: Runtime>(
+unsafe extern "system" fn single_instance_window_proc(
     hwnd: HWND,
     msg: u32,
     wparam: WPARAM,
@@ -195,7 +197,7 @@ unsafe extern "system" fn single_instance_window_proc<R: Runtime>(
     match msg {
         WM_CREATE => {
             let create_struct = unsafe { &*(lparam as *const CREATESTRUCTW) };
-            let userdata = create_struct.lpCreateParams as *const UserData<R>;
+            let userdata = create_struct.lpCreateParams as *const UserData;
             unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, userdata as _) };
             0
         }
@@ -226,13 +228,13 @@ unsafe extern "system" fn single_instance_window_proc<R: Runtime>(
             let cwd = s.next().unwrap_or_default().to_string();
             let args = s.map(|s| s.to_string()).collect();
 
-            let userdata = unsafe { UserData::<R>::from_hwnd(hwnd) };
-            userdata.run_callback(args, cwd);
+            let userdata = unsafe { UserData::from_hwnd(hwnd) };
+            let _ = userdata.forward.send((args, cwd));
             1
         }
 
         WM_DESTROY => {
-            let userdata = unsafe { UserData::<R>::from_hwnd_raw(hwnd) };
+            let userdata = unsafe { UserData::from_hwnd_raw(hwnd) };
             drop(unsafe { Box::from_raw(userdata) });
             0
         }
@@ -240,16 +242,16 @@ unsafe extern "system" fn single_instance_window_proc<R: Runtime>(
     }
 }
 
-fn create_event_target_window<R: Runtime>(
+fn create_event_target_window(
     class_name: &[u16],
     window_name: &[u16],
-    userdata: *const UserData<R>,
+    userdata: *const UserData,
 ) -> HWND {
     unsafe {
         let class = WNDCLASSEXW {
             cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
             style: 0,
-            lpfnWndProc: Some(single_instance_window_proc::<R>),
+            lpfnWndProc: Some(single_instance_window_proc),
             cbClsExtra: 0,
             cbWndExtra: 0,
             hInstance: GetModuleHandleW(std::ptr::null()),
