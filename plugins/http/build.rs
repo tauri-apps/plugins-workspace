@@ -72,5 +72,6 @@ fn main() {
             schemars::SchemaGenerator::new(schemars::generate::SchemaSettings::draft07())
                 .into_root_schema_for::<HttpScopeEntry>(),
         )
+        .android_path("android")
         .build();
 }

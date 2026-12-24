@@ -51,6 +51,8 @@ use tauri::{
 
 pub use error::{Error, Result};
 
+#[cfg(all(target_os = "android", feature = "rustls-tls"))]
+mod android;
 mod commands;
 mod error;
 #[cfg(feature = "cookies")]
@@ -70,6 +72,9 @@ pub(crate) struct Http {
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("http")
         .setup(|app, _api| {
+            #[cfg(all(target_os = "android", feature = "rustls-tls"))]
+            crate::android::init(_api)?;
+
             #[cfg(feature = "cookies")]
             let cookies_jar = {
                 use crate::reqwest_cookie_store::*;
