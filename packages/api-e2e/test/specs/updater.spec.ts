@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 import { expect } from '@wdio/globals'
-import { tauri, describePlugin } from '../helpers/index.js'
+import { tauri, tauriError, describePlugin } from '../helpers/index.js'
 import {
   UPDATER_FIXTURE_VERSION,
   UPDATER_FIXTURE_NOTES,
@@ -83,5 +83,26 @@ describePlugin('updater', { desktopOnly: true }, () => {
       return options.headers
     })
     expect(headers).toEqual({ 'x-e2e-updater': 'yes' })
+  })
+
+  it('check honors noProxy and ignores proxy when enabled', async () => {
+    const version = await tauri(async (api) => {
+      const update = await api.updater.check({
+        noProxy: true,
+        proxy: 'not-a-valid-url'
+      })
+      const version = update?.version ?? null
+      await update?.close()
+      return version
+    })
+    expect(version).toBe(UPDATER_FIXTURE_VERSION)
+
+    const error = await tauriError((api) =>
+      api.updater.check({
+        noProxy: false,
+        proxy: 'not-a-valid-url'
+      })
+    )
+    expect(error).toMatch(/relative URL without a base/i)
   })
 })
