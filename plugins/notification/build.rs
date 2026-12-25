@@ -19,6 +19,9 @@ const COMMANDS: &[&str] = &[
     "list_channels",
     "delete_channel",
     "create_channel",
+    "list_channel_groups",
+    "delete_channel_group",
+    "create_channel_group",
     "permission_state",
 ];
 
