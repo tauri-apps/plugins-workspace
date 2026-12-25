@@ -18,10 +18,11 @@ use windows_sys::Win32::{
         Threading::{CreateMutexW, ReleaseMutex},
     },
     UI::WindowsAndMessaging::{
-        self as w32wm, AllowSetForegroundWindow, CREATESTRUCTW, CreateWindowExW, DefWindowProcW,
-        DestroyWindow, FindWindowExW, GWLP_USERDATA, GetWindowThreadProcessId, HWND_MESSAGE,
-        RegisterClassExW, SMTO_NORMAL, SendMessageTimeoutW, WINDOW_LONG_PTR_INDEX, WM_COPYDATA,
-        WM_CREATE, WM_DESTROY, WNDCLASSEXW,
+        self as w32wm, AllowSetForegroundWindow, CREATESTRUCTW, ChangeWindowMessageFilterEx,
+        CreateWindowExW, DefWindowProcW, DestroyWindow, FindWindowExW, GWLP_USERDATA,
+        GetWindowThreadProcessId, HWND_MESSAGE, MSGFLT_ALLOW, RegisterClassExW, SMTO_NORMAL,
+        SendMessageTimeoutW, WINDOW_LONG_PTR_INDEX, WM_COPYDATA, WM_CREATE, WM_DESTROY,
+        WNDCLASSEXW,
     },
 };
 
@@ -73,9 +74,12 @@ impl<R: Runtime> UserData<R> {
     }
 }
 
-pub fn init<R: Runtime>(callback: Box<SingleInstanceCallback<R>>) -> TauriPlugin<R> {
+pub fn init<R: Runtime>(
+    callback: Box<SingleInstanceCallback<R>>,
+    accept_non_elevated: bool,
+) -> TauriPlugin<R> {
     plugin::Builder::new("single-instance")
-        .setup(|app, _api| {
+        .setup(move |app, _api| {
             #[allow(unused_mut)]
             let mut id = app.config().identifier.clone();
             #[cfg(feature = "semver")]
@@ -172,6 +176,23 @@ pub fn init<R: Runtime>(callback: Box<SingleInstanceCallback<R>>) -> TauriPlugin
                 };
                 let userdata = Box::into_raw(Box::new(userdata));
                 let hwnd = create_event_target_window::<R>(&class_name, &window_name, userdata);
+                // User Interface Privilege Isolation drops messages from processes with a lower
+                // integrity level. Let only WM_COPYDATA through, and only to this window.
+                if accept_non_elevated
+                    && unsafe {
+                        ChangeWindowMessageFilterEx(
+                            hwnd,
+                            WM_COPYDATA,
+                            MSGFLT_ALLOW,
+                            std::ptr::null_mut(),
+                        )
+                    } == 0
+                {
+                    tracing::warn!(
+                        "single_instance failed to accept messages from non-elevated instances (error {})",
+                        unsafe { GetLastError() }
+                    );
+                }
                 manage_instance_lock(
                     app,
                     InstanceLock {
