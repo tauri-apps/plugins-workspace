@@ -653,6 +653,35 @@ interface Channel {
    * How much of the notifications of this channel is shown on the lock screen.
    */
   visibility?: Visibility
+  /**
+   * The identifier of the {@link ChannelGroup} this channel belongs to.
+   */
+  group?: string
+}
+
+/**
+ * A notification channel group used to organize related {@link Channel}s in system settings.
+ *
+ * Channels reference a group through their `group` option. Channel groups are only supported
+ * on Android.
+ *
+ * @since 2.9.0
+ */
+interface ChannelGroup {
+  /**
+   * The identifier of this channel group.
+   */
+  id: string
+  /**
+   * The user visible name of this channel group.
+   */
+  name: string
+  /**
+   * The user visible description of this channel group.
+   *
+   * Only supported on Android 9 (API 28) and later.
+   */
+  description?: string
 }
 
 /**
@@ -952,6 +981,84 @@ async function channels(): Promise<Channel[]> {
 }
 
 /**
+ * Creates a notification channel group.
+ *
+ * #### Platform-specific
+ *
+ * - **Windows / Linux / macOS / iOS:** Unsupported.
+ *
+ * @example
+ * ```typescript
+ * import { createChannelGroup, createChannel } from '@tauri-apps/plugin-notification';
+ * await createChannelGroup({
+ *   id: 'social',
+ *   name: 'Social',
+ *   description: 'Messages and mentions'
+ * });
+ * await createChannel({
+ *   id: 'new-messages',
+ *   name: 'New Messages',
+ *   group: 'social'
+ * });
+ * ```
+ *
+ * @param group The channel group to create.
+ *
+ * @returns A promise indicating the success or failure of the operation.
+ *
+ * @since 2.9.0
+ */
+async function createChannelGroup(group: ChannelGroup): Promise<void> {
+  await invoke('plugin:notification|create_channel_group', { ...group })
+}
+
+/**
+ * Removes the channel group with the given identifier.
+ *
+ * Deleting a group also deletes all channels that belong to it.
+ *
+ * #### Platform-specific
+ *
+ * - **Windows / Linux / macOS / iOS:** Unsupported.
+ *
+ * @example
+ * ```typescript
+ * import { removeChannelGroup } from '@tauri-apps/plugin-notification';
+ * await removeChannelGroup('social');
+ * ```
+ *
+ * @param id The identifier of the channel group to remove.
+ *
+ * @returns A promise indicating the success or failure of the operation.
+ *
+ * @since 2.9.0
+ */
+async function removeChannelGroup(id: string): Promise<void> {
+  await invoke('plugin:notification|delete_channel_group', { id })
+}
+
+/**
+ * Retrieves the list of notification channel groups.
+ *
+ * #### Platform-specific
+ *
+ * - **Windows / Linux / macOS / iOS:** Unsupported.
+ *
+ * @example
+ * ```typescript
+ * import { channelGroups } from '@tauri-apps/plugin-notification';
+ * const groups = await channelGroups();
+ * ```
+ *
+ * @returns A promise resolving to the list of notification channel groups.
+ *
+ * @since 2.9.0
+ */
+async function channelGroups(): Promise<ChannelGroup[]> {
+  return await invoke('plugin:notification|list_channel_groups')
+}
+
+/**
  * Listens to notifications that are delivered while the app is running.
  *
  * Only emitted on mobile.
@@ -1020,6 +1127,7 @@ export type {
   ActiveNotification,
   ActionPerformed,
   Channel,
+  ChannelGroup,
   ScheduleInterval
 }
 
@@ -1039,6 +1147,9 @@ export {
   createChannel,
   removeChannel,
   channels,
+  createChannelGroup,
+  removeChannelGroup,
+  channelGroups,
   onNotificationReceived,
   onAction,
   Schedule,
