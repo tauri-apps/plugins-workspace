@@ -89,6 +89,9 @@ pub enum Error {
     /// The package manager could not install the downloaded Linux package.
     #[error("Failed to install package")]
     PackageInstallFailed,
+    /// The command needed to install the downloaded Linux package is not installed.
+    #[error("`{0}` was not found in PATH, cannot install the update package")]
+    PackageManagerNotFound(String),
     /// The downloaded update is not in a format the updater can install on the current platform.
     #[error("invalid updater binary format")]
     InvalidUpdaterFormat,
