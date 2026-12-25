@@ -201,7 +201,11 @@ impl RotatingFile {
         file_open_strategy: FileOpenStrategy,
     ) -> Result<Self, Error> {
         let dir = dir.as_ref().to_path_buf();
-        let path = dir.join(&file_name).with_extension("log");
+        // don't use `Path::with_extension` here, it cuts names like `My App 1.0` at the last dot
+        let path = dir.join(format!(
+            "{}.log",
+            file_name.strip_suffix(".log").unwrap_or(&file_name)
+        ));
 
         let mut rotator = Self {
             dir,
@@ -982,6 +986,32 @@ mod tests {
         ));
         fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn log_file_name_keeps_dots() {
+        let dir = temp_log_dir("dots");
+        for (file_name, expected) in [
+            ("plain", "plain.log"),
+            ("My App 1.0", "My App 1.0.log"),
+            ("a.x", "a.x.log"),
+            ("a.y", "a.y.log"),
+            // an explicit `.log` extension is not doubled
+            ("explicit.log", "explicit.log"),
+        ] {
+            let rotator = RotatingFile::new(
+                &dir,
+                file_name.to_string(),
+                u64::MAX,
+                RotationStrategy::KeepAll,
+                TimezoneStrategy::UseUtc,
+                FileOpenStrategy::Append,
+            )
+            .unwrap();
+            assert_eq!(rotator.path, dir.join(expected));
+            assert!(rotator.path.is_file());
+        }
+        fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
