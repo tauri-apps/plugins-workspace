@@ -315,11 +315,14 @@ impl<R: Runtime> StoreInner<R> {
     }
 
     /// Saves the store to disk at the store's `path`.
+    ///
+    /// The file is replaced atomically, so a crash or a power loss mid-save
+    /// leaves either the old file or the new one, never a truncated one.
     pub fn save(&self) -> crate::Result<()> {
         fs::create_dir_all(self.path.parent().expect("invalid store path"))?;
 
         let bytes = (self.serialize_fn)(&self.cache).map_err(crate::Error::Serialize)?;
-        fs::write(&self.path, bytes)?;
+        write_atomically(&self.path, &bytes)?;
 
         Ok(())
     }
@@ -443,6 +446,75 @@ impl<R: Runtime> StoreInner<R> {
         )?;
         Ok(())
     }
+}
+
+/// Writes `bytes` to a temp file next to `path`, syncs it, and renames it over `path`.
+///
+/// A symlinked `path` is resolved first so the link is kept, and on Unix an existing file's
+/// permissions carry over to the new one. On failure the temp file is removed.
+fn write_atomically(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    // two stores can share a path, for example with `StoreBuilder::create_new`
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+
+    let target = match fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.file_type().is_symlink() => match fs::canonicalize(path) {
+            Ok(target) => target,
+            // the link's target doesn't exist yet
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => path
+                .parent()
+                .expect("invalid store path")
+                .join(fs::read_link(path)?),
+            Err(err) => return Err(err),
+        },
+        _ => path.to_path_buf(),
+    };
+    let parent = target.parent().expect("invalid store path");
+    let file_name = target
+        .file_name()
+        .expect("invalid store path")
+        .to_string_lossy();
+    let tmp = parent.join(format!(
+        ".{file_name}.{}.{}.tmp",
+        std::process::id(),
+        COUNTER.fetch_add(1, Ordering::Relaxed)
+    ));
+    #[cfg(unix)]
+    let permissions = fs::metadata(&target).ok().map(|m| m.permissions());
+
+    let result = (|| {
+        let mut options = fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        // never more open than the file it replaces, not even for a moment
+        #[cfg(unix)]
+        if let Some(permissions) = &permissions {
+            use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+            options.mode(permissions.mode() & 0o7777);
+        }
+        let mut file = options.open(&tmp)?;
+        // the umask may have narrowed the mode above
+        #[cfg(unix)]
+        if let Some(permissions) = permissions {
+            file.set_permissions(permissions)?;
+        }
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        fs::rename(&tmp, &target)
+    })();
+    if let Err(err) = result {
+        let _ = fs::remove_file(&tmp);
+        return Err(err);
+    }
+
+    // persist the rename itself, not supported on all platforms
+    #[cfg(unix)]
+    if let Ok(dir) = fs::File::open(parent) {
+        let _ = dir.sync_all();
+    }
+
+    Ok(())
 }
 
 impl<R: Runtime> std::fmt::Debug for StoreInner<R> {
