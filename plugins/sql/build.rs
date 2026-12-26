@@ -2,7 +2,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-License-Identifier: MIT
 
-const COMMANDS: &[&str] = &["load", "execute", "select", "close"];
+const COMMANDS: &[&str] = &[
+    "load",
+    "execute",
+    "select",
+    "close",
+    "setup_update_hook",
+    "remove_update_hook",
+];
 
 fn main() {
     tauri_plugin::Builder::new(COMMANDS)
