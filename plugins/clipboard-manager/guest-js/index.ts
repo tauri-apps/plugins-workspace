@@ -109,6 +109,32 @@ async function readImage(): Promise<Image> {
 }
 
 /**
+ * Reads the clipboard image and returns it encoded as PNG bytes, avoiding the
+ * transfer of the raw RGBA buffer that {@link readImage} sends to the frontend.
+ *
+ * #### Platform-specific
+ *
+ * - **Android / iOS:** Not supported.
+ *
+ * @example
+ * ```typescript
+ * import { readImagePng } from '@tauri-apps/plugin-clipboard-manager';
+ *
+ * const png = await readImagePng();
+ * const blob = new Blob([png], { type: 'image/png' });
+ * const url = URL.createObjectURL(blob);
+ * ```
+ * @returns A promise resolving to the clipboard image as PNG bytes.
+ * @since 2.6.0
+ */
+async function readImagePng(): Promise<ArrayBuffer> {
+  const bytes = await invoke<ArrayBuffer | number[]>(
+    'plugin:clipboard-manager|read_image_png'
+  )
+  return bytes instanceof ArrayBuffer ? bytes : new Uint8Array(bytes).buffer
+}
+
+/**
  * * Writes HTML or fallbacks to write provided plain text to the clipboard.
  *
  * #### Platform-specific
@@ -185,6 +211,7 @@ export {
   writeHtml,
   clear,
   readImage,
+  readImagePng,
   writeImage,
   writeSecret
 }

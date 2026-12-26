@@ -6829,6 +6829,7 @@ name = "tauri-plugin-clipboard-manager"
 version = "2.5.0"
 dependencies = [
  "arboard",
+ "image",
  "log",
  "serde",
  "serde_json",

@@ -20,6 +20,10 @@ pub enum Error {
     /// An error forwarded from the Tauri core.
     #[error(transparent)]
     Tauri(#[from] tauri::Error),
+    /// Encoding the clipboard image as PNG failed.
+    #[cfg(desktop)]
+    #[error("failed to encode the clipboard image as PNG: {0}")]
+    Image(#[from] image::ImageError),
 }
 
 impl Serialize for Error {

@@ -62,6 +62,23 @@ pub(crate) async fn read_image<R: Runtime>(
 }
 
 #[command]
+#[cfg(desktop)]
+pub(crate) async fn read_image_png<R: Runtime>(
+    _app: AppHandle<R>,
+    clipboard: State<'_, Clipboard<R>>,
+) -> Result<tauri::ipc::Response> {
+    clipboard.read_image_png().map(tauri::ipc::Response::new)
+}
+
+#[command]
+#[cfg(not(desktop))]
+pub(crate) async fn read_image_png<R: Runtime>(_app: AppHandle<R>) -> Result<tauri::ipc::Response> {
+    Err(crate::Error::Clipboard(
+        "readImagePng is not supported on mobile; use readImage instead".into(),
+    ))
+}
+
+#[command]
 pub(crate) async fn write_html<R: Runtime>(
     _app: AppHandle<R>,
     clipboard: State<'_, Clipboard<R>>,
