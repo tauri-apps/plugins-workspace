@@ -104,6 +104,29 @@ const result = await db.execute(
 )
 ```
 
+## Transactions
+
+Use `db.transaction()` to run multiple statements atomically on a single connection (auto-committing when the callback resolves and rolling back if it throws), or `db.beginTransaction()` for explicit control:
+
+```javascript
+await db.transaction(async (tx) => {
+  await tx.execute('INSERT INTO todos (title) VALUES ($1)', ['first'])
+  await tx.execute('INSERT INTO todos (title) VALUES ($1)', ['second'])
+})
+
+const tx = await db.beginTransaction()
+try {
+  await tx.execute('INSERT INTO todos (title) VALUES ($1)', ['manual'])
+  await tx.commit()
+} catch (err) {
+  await tx.rollback()
+  throw err
+}
+```
+
+> [!NOTE]
+> Transaction commands require the `sql:allow-begin-transaction`, `sql:allow-commit-transaction`, and `sql:allow-rollback-transaction` permissions in addition to `sql:allow-execute` / `sql:allow-select`.
+
 ## Migrations
 
 This plugin supports database migrations, allowing you to manage database schema evolution over time.
