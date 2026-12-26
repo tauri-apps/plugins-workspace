@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 use serde::{Serialize, Serializer};
+use std::path::PathBuf;
 
 /// Alias for a [`Result`](std::result::Result) with the error type [`Error`].
 pub type Result<T> = std::result::Result<T, Error>;
@@ -35,6 +36,10 @@ pub enum Error {
     /// Some Tauri API failed
     #[error(transparent)]
     Tauri(#[from] tauri::Error),
+    /// The store file exists but the last load couldn't read or parse it.
+    /// Saving would overwrite it, so it's refused until a load succeeds
+    #[error("Failed to load store at \"{0}\", refusing to overwrite it")]
+    LoadFailed(PathBuf),
 }
 
 impl Serialize for Error {
