@@ -72,7 +72,7 @@ impl<R: Runtime> Opener<R> {
     /// - **Android / iOS**: Always opens using default program, unless `with` is provided as "inAppBrowser".
     #[cfg(desktop)]
     pub fn open_url(&self, url: impl Into<String>, with: Option<impl Into<String>>) -> Result<()> {
-        crate::open::open(
+        crate::open::open_url(
             url.into(),
             with.map(Into::into).filter(|with| with != "inAppBrowser"),
         )
