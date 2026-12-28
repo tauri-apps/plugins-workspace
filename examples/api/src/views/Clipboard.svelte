@@ -52,6 +52,12 @@
       return
     } catch (_) {}
 
+    try {
+      const paths = await clipboard.readFiles()
+      onMessage(`Clipboard files: ${paths.join(', ')}`)
+      return
+    } catch (_) {}
+
     clipboard
       .readText()
       .then((contents) => {

@@ -44,6 +44,32 @@ Denies the clear command without any pre-configured scope.
 <tr>
 <td>
 
+`clipboard-manager:allow-read-files`
+
+</td>
+<td>
+
+Enables the read_files command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`clipboard-manager:deny-read-files`
+
+</td>
+<td>
+
+Denies the read_files command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `clipboard-manager:allow-read-image`
 
 </td>

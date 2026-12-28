@@ -10,7 +10,7 @@ use tauri::{
     plugin::{PluginApi, PluginHandle},
 };
 
-use std::borrow::Cow;
+use std::{borrow::Cow, path::PathBuf};
 
 #[cfg(target_os = "android")]
 const PLUGIN_IDENTIFIER: &str = "app.tauri.clipboard";
@@ -102,6 +102,17 @@ impl<R: Runtime> Clipboard<R> {
     ///
     /// Always returns [`crate::Error::Clipboard`].
     pub fn read_image(&self) -> crate::Result<Image<'_>> {
+        Err(crate::Error::Clipboard(
+            "Unsupported on this platform".to_string(),
+        ))
+    }
+
+    /// Not supported on mobile.
+    ///
+    /// # Errors
+    ///
+    /// Always returns [`crate::Error::Clipboard`].
+    pub fn read_files(&self) -> crate::Result<Vec<PathBuf>> {
         Err(crate::Error::Clipboard(
             "Unsupported on this platform".to_string(),
         ))

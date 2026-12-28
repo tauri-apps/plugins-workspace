@@ -31,6 +31,7 @@ const commonSurface: Surface<CommonPluginApi> = {
     'clear',
     'readImage',
     'writeImage',
+    'readFiles',
     'writeSecret'
   ],
   deepLink: [

@@ -307,6 +307,18 @@
           "markdownDescription": "Denies the clear command without any pre-configured scope."
         },
         {
+          "description": "Enables the read_files command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-read-files",
+          "markdownDescription": "Enables the read_files command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the read_files command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-read-files",
+          "markdownDescription": "Denies the read_files command without any pre-configured scope."
+        },
+        {
           "description": "Enables the read_image command without any pre-configured scope.",
           "type": "string",
           "const": "allow-read-image",
