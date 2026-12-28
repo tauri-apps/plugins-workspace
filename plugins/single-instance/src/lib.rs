@@ -91,6 +91,7 @@ pub(crate) fn manage_instance_lock<R: Runtime, M: Manager<R>>(manager: &M, lock:
 pub struct Builder<R: Runtime> {
     callback: Box<SingleInstanceCallback<R>>,
     dbus_id: Option<String>,
+    accept_non_elevated: bool,
 }
 
 impl<R: Runtime> Default for Builder<R> {
@@ -103,6 +104,7 @@ impl<R: Runtime> Default for Builder<R> {
                 }
             }),
             dbus_id: None,
+            accept_non_elevated: false,
         }
     }
 }
@@ -142,6 +144,21 @@ impl<R: Runtime> Builder<R> {
         self
     }
 
+    /// On Windows, lets an instance running as administrator receive the arguments of instances
+    /// that aren't. Without this, Windows blocks the message and those instances exit without the
+    /// callback being called.
+    ///
+    /// Off by default, because it lets any process of the same session, including ones with lower
+    /// privileges, send arguments to your elevated app. Only enable it if your callback treats the
+    /// arguments and working directory as untrusted input. Note that with the `deep-link` feature
+    /// they are also forwarded to the deep-link plugin.
+    ///
+    /// Has no effect on other platforms.
+    pub fn accept_non_elevated_instances(mut self) -> Self {
+        self.accept_non_elevated = true;
+        self
+    }
+
     /// Builds the single-instance [`TauriPlugin`].
     ///
     /// Register it first among your app's plugins, since the plugins run in the order they were
@@ -149,6 +166,8 @@ impl<R: Runtime> Builder<R> {
     pub fn build(self) -> TauriPlugin<R> {
         platform_impl::init(
             self.callback,
+            #[cfg(target_os = "windows")]
+            self.accept_non_elevated,
             #[cfg(any(
                 target_os = "linux",
                 target_os = "dragonfly",
