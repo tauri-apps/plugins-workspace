@@ -57,7 +57,7 @@ impl Drop for InstanceLock {
 }
 
 struct UserData {
-    forward: mpsc::Sender<(Vec<String>, String)>,
+    exec_thread_tx: mpsc::Sender<(Vec<String>, String)>,
 }
 
 impl UserData {
@@ -156,17 +156,17 @@ pub fn init<R: Runtime>(callback: Box<SingleInstanceCallback<R>>) -> TauriPlugin
                     std::process::exit(0);
                 }
             } else {
-                let (forward, forwarded) = mpsc::channel::<(Vec<String>, String)>();
+                let (exec_thread_tx, exec_thread_rx) = mpsc::channel::<(Vec<String>, String)>();
                 let app_handle = app.clone();
                 let mut callback = callback;
                 std::thread::Builder::new()
                     .name("single-instance".into())
                     .spawn(move || {
-                        for (args, cwd) in forwarded {
+                        for (args, cwd) in exec_thread_rx {
                             callback(&app_handle, args, cwd);
                         }
                     })?;
-                let userdata = Box::into_raw(Box::new(UserData { forward }));
+                let userdata = Box::into_raw(Box::new(UserData { exec_thread_tx }));
                 let hwnd = create_event_target_window(&class_name, &window_name, userdata);
                 manage_instance_lock(
                     app,
@@ -223,7 +223,7 @@ unsafe extern "system" fn single_instance_window_proc(
             let args = s.map(|s| s.to_string()).collect();
 
             let userdata = unsafe { UserData::from_hwnd(hwnd) };
-            let _ = userdata.forward.send((args, cwd));
+            let _ = userdata.exec_thread_tx.send((args, cwd));
             1
         }
 
