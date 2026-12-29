@@ -146,10 +146,11 @@ impl<R: Runtime> GlobalShortcut<R> {
 
         let hotkeys = shortcuts.into_iter().collect::<Vec<_>>();
 
-        let mut shortcuts = self.shortcuts.lock().unwrap();
         for shortcut in hotkeys {
+            // Don't hold the `shortcuts` lock across the blocking register call: on X11 the
+            // events thread may need it to dispatch a pressed shortcut, which would deadlock.
             run_main_thread!(self.app, self.manager, |m| m.0.register(shortcut))?;
-            shortcuts.insert(
+            self.shortcuts.lock().unwrap().insert(
                 shortcut.id(),
                 RegisteredShortcut {
                     shortcut,
