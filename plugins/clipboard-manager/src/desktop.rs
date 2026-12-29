@@ -113,7 +113,14 @@ impl<R: Runtime> Clipboard<R> {
     /// Returns [`crate::Error::Clipboard`] if the clipboard could not be initialized, does not
     /// contain files, or the underlying [`arboard`] operation fails.
     pub fn read_files(&self) -> crate::Result<Vec<PathBuf>> {
-        self.with_clipboard(|c| c.get().file_list())
+        self.with_clipboard(|c| {
+            let files = c.get().file_list()?;
+            // On Linux, a URI list without any files (only web links) gives an empty list.
+            if files.is_empty() {
+                return Err(arboard::Error::ContentNotAvailable);
+            }
+            Ok(files)
+        })
     }
 
     pub(crate) fn cleanup(&self) {
