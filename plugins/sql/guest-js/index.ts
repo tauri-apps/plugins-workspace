@@ -10,7 +10,179 @@
  * @module
  */
 
-import { invoke } from '@tauri-apps/api/core'
+import { invoke, Resource } from '@tauri-apps/api/core'
+
+async function executeQuery(
+  db: string,
+  query: string,
+  bindValues?: unknown[],
+  rid?: number
+): Promise<QueryResult> {
+  const [rowsAffected, lastInsertId] = await invoke<[number, number]>(
+    'plugin:sql|execute',
+    {
+      db,
+      query,
+      values: bindValues ?? [],
+      rid
+    }
+  )
+  return {
+    lastInsertId,
+    rowsAffected
+  }
+}
+
+async function selectQuery<T>(
+  db: string,
+  query: string,
+  bindValues?: unknown[],
+  rid?: number
+): Promise<T> {
+  return await invoke<T>('plugin:sql|select', {
+    db,
+    query,
+    values: bindValues ?? [],
+    rid
+  })
+}
+
+const finishedTransactions = new WeakSet<Transaction>()
+
+/**
+ * **Transaction**
+ *
+ * Represents an active database transaction pinned to a single backend
+ * connection. Obtained from {@link Database.beginTransaction} or passed to
+ * the callback of {@link Database.transaction}.
+ *
+ * @since 2.8.0
+ */
+class Transaction extends Resource {
+  /**
+   * The connection string of the database this transaction belongs to.
+   */
+  path: string
+
+  constructor(rid: number, path: string) {
+    super(rid)
+    this.path = path
+  }
+
+  /**
+   * Executes a SQL statement within this transaction.
+   *
+   * @example
+   * ```typescript
+   * import Database from '@tauri-apps/plugin-sql'
+   * const db = await Database.load('sqlite:test.db')
+   * const tx = await db.beginTransaction()
+   * try {
+   *   await tx.execute('INSERT INTO todos (title) VALUES ($1)', ['item'])
+   *   await tx.commit()
+   * } catch (err) {
+   *   await tx.rollback()
+   *   throw err
+   * }
+   * ```
+   *
+   * @param query The SQL statement to run, using `$1`, `$2`, ... placeholders on SQLite and PostgreSQL and `?` placeholders on MySQL.
+   * @param bindValues The values bound to the query placeholders, in the order they appear in the statement. Defaults to no values.
+   * @returns A promise resolving to the number of rows affected by the statement and the last inserted id.
+   * @since 2.8.0
+   */
+  async execute(query: string, bindValues?: unknown[]): Promise<QueryResult> {
+    return await executeQuery(this.path, query, bindValues, this.rid)
+  }
+
+  /**
+   * Executes a SELECT query within this transaction, so uncommitted writes
+   * made on this transaction are visible to it.
+   *
+   * @example
+   * ```typescript
+   * import Database from '@tauri-apps/plugin-sql'
+   * const db = await Database.load('sqlite:test.db')
+   * await db.transaction(async (tx) => {
+   *   await tx.execute('INSERT INTO todos (title) VALUES ($1)', ['item'])
+   *   const rows = await tx.select('SELECT * FROM todos')
+   * })
+   * ```
+   *
+   * @param query The SQL query to run, using `$1`, `$2`, ... placeholders on SQLite and PostgreSQL and `?` placeholders on MySQL.
+   * @param bindValues The values bound to the query placeholders, in the order they appear in the query. Defaults to no values.
+   * @returns A promise resolving to the selected rows, each row being an object keyed by column name.
+   * @since 2.8.0
+   */
+  async select<T>(query: string, bindValues?: unknown[]): Promise<T> {
+    return await selectQuery<T>(this.path, query, bindValues, this.rid)
+  }
+
+  /**
+   * Commits this transaction, persisting all changes made within it and
+   * releasing the underlying connection back to the pool.
+   *
+   * @example
+   * ```typescript
+   * import Database from '@tauri-apps/plugin-sql'
+   * const db = await Database.load('sqlite:test.db')
+   * const tx = await db.beginTransaction()
+   * await tx.execute('INSERT INTO todos (title) VALUES ($1)', ['item'])
+   * await tx.commit()
+   * ```
+   *
+   * @since 2.8.0
+   */
+  async commit(): Promise<void> {
+    try {
+      await invoke('plugin:sql|commit_transaction', { rid: this.rid })
+    } finally {
+      finishedTransactions.add(this)
+    }
+  }
+
+  /**
+   * Rolls back this transaction, discarding all changes made within it and
+   * releasing the underlying connection back to the pool.
+   *
+   * @example
+   * ```typescript
+   * import Database from '@tauri-apps/plugin-sql'
+   * const db = await Database.load('sqlite:test.db')
+   * const tx = await db.beginTransaction()
+   * await tx.execute('INSERT INTO todos (title) VALUES ($1)', ['item'])
+   * await tx.rollback()
+   * ```
+   *
+   * @since 2.8.0
+   */
+  async rollback(): Promise<void> {
+    try {
+      await invoke('plugin:sql|rollback_transaction', { rid: this.rid })
+    } finally {
+      finishedTransactions.add(this)
+    }
+  }
+
+  /**
+   * Releases the backend transaction resource, rolling back any uncommitted
+   * changes if the transaction has not already finished.
+   *
+   * @since 2.8.0
+   */
+  override async close(): Promise<void> {
+    if (finishedTransactions.has(this)) {
+      return
+    }
+    try {
+      await super.close()
+    } finally {
+      finishedTransactions.add(this)
+    }
+  }
+}
+
+export type { Transaction }
 
 /**
  * The outcome of a statement run through {@link Database.execute}.
@@ -169,18 +341,7 @@ export default class Database {
    * @returns A promise resolving to the number of rows affected by the statement and the last inserted id.
    */
   async execute(query: string, bindValues?: unknown[]): Promise<QueryResult> {
-    const [rowsAffected, lastInsertId] = await invoke<[number, number]>(
-      'plugin:sql|execute',
-      {
-        db: this.path,
-        query,
-        values: bindValues ?? []
-      }
-    )
-    return {
-      lastInsertId,
-      rowsAffected
-    }
+    return await executeQuery(this.path, query, bindValues)
   }
 
   /**
@@ -209,13 +370,78 @@ export default class Database {
    * @returns A promise resolving to the selected rows, each row being an object keyed by column name.
    */
   async select<T>(query: string, bindValues?: unknown[]): Promise<T> {
-    const result = await invoke<T>('plugin:sql|select', {
-      db: this.path,
-      query,
-      values: bindValues ?? []
-    })
+    return await selectQuery<T>(this.path, query, bindValues)
+  }
 
-    return result
+  /**
+   * **beginTransaction**
+   *
+   * Starts an explicit database transaction pinned to a single backend
+   * connection. Call {@link Transaction.commit} or
+   * {@link Transaction.rollback} when done.
+   *
+   * @example
+   * ```typescript
+   * import Database from '@tauri-apps/plugin-sql'
+   * const db = await Database.load('sqlite:test.db')
+   * const tx = await db.beginTransaction()
+   * try {
+   *   await tx.execute('INSERT INTO todos (title) VALUES ($1)', ['item'])
+   *   await tx.commit()
+   * } catch (err) {
+   *   await tx.rollback()
+   *   throw err
+   * }
+   * ```
+   *
+   * @returns A promise resolving to an active {@link Transaction}.
+   * @since 2.8.0
+   */
+  async beginTransaction(): Promise<Transaction> {
+    const rid = await invoke<number>('plugin:sql|begin_transaction', {
+      db: this.path
+    })
+    return new Transaction(rid, this.path)
+  }
+
+  /**
+   * **transaction**
+   *
+   * Runs `fn` inside a database transaction, committing automatically if the
+   * returned promise resolves and rolling back if it rejects.
+   *
+   * @example
+   * ```typescript
+   * import Database from '@tauri-apps/plugin-sql'
+   * const db = await Database.load('sqlite:test.db')
+   * const count = await db.transaction(async (tx) => {
+   *   await tx.execute('INSERT INTO todos (title) VALUES ($1)', ['first'])
+   *   await tx.execute('INSERT INTO todos (title) VALUES ($1)', ['second'])
+   *   const rows = await tx.select<{ count: number }[]>(
+   *     'SELECT COUNT(*) AS count FROM todos'
+   *   )
+   *   return rows[0].count
+   * })
+   * ```
+   *
+   * @param fn Callback receiving the active {@link Transaction}.
+   * @returns A promise resolving to the value returned by `fn`.
+   * @since 2.8.0
+   */
+  async transaction<T>(fn: (tx: Transaction) => Promise<T>): Promise<T> {
+    const tx = await this.beginTransaction()
+    try {
+      const result = await fn(tx)
+      if (!finishedTransactions.has(tx)) {
+        await tx.commit()
+      }
+      return result
+    } catch (err) {
+      if (!finishedTransactions.has(tx)) {
+        await tx.rollback().catch(() => {})
+      }
+      throw err
+    }
   }
 
   /**

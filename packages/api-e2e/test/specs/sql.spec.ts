@@ -165,4 +165,88 @@ describePlugin('sql', () => {
     )
     expect(error).toMatch(/not loaded/)
   })
+
+  it('beginTransaction commits and rolls back on a single connection', async () => {
+    const result = await tauri(async (api, db) => {
+      const database = api.sql.get(db)
+      await database.execute('INSERT INTO e2e (name) VALUES ($1)', ['keep'])
+
+      const txCommit = await database.beginTransaction()
+      await txCommit.execute('INSERT INTO e2e (name) VALUES ($1)', [
+        'committed'
+      ])
+      const visibleInTx = await txCommit.select<{ name: string }[]>(
+        'SELECT name FROM e2e ORDER BY id'
+      )
+      await txCommit.commit()
+
+      const txRollback = await database.beginTransaction()
+      await txRollback.execute('DELETE FROM e2e')
+      await txRollback.execute('INSERT INTO e2e (name) VALUES ($1)', [
+        'discarded'
+      ])
+      await txRollback.rollback()
+
+      return {
+        visibleInTx,
+        afterRollback: await database.select<{ name: string }[]>(
+          'SELECT name FROM e2e ORDER BY id'
+        )
+      }
+    }, db)
+    expect(result.visibleInTx).toEqual([
+      { name: 'keep' },
+      { name: 'committed' }
+    ])
+    expect(result.afterRollback).toEqual([
+      { name: 'keep' },
+      { name: 'committed' }
+    ])
+  })
+
+  it('transaction commits on resolve and rolls back when callback throws', async () => {
+    const result = await tauri(async (api, db) => {
+      const database = api.sql.get(db)
+
+      const count = await database.transaction(async (tx) => {
+        await tx.execute('INSERT INTO e2e (name) VALUES ($1)', ['first'])
+        await tx.execute('INSERT INTO e2e (name) VALUES ($1)', ['second'])
+        const rows = await tx.select<{ count: number }[]>(
+          'SELECT COUNT(*) AS count FROM e2e'
+        )
+        return rows[0].count
+      })
+
+      let thrown = ''
+      try {
+        await database.transaction(async (tx) => {
+          await tx.execute('DELETE FROM e2e')
+          throw new Error('abort transaction')
+        })
+      } catch (e) {
+        thrown = e instanceof Error ? e.message : String(e)
+      }
+
+      return {
+        count,
+        thrown,
+        rows: await database.select<{ name: string }[]>(
+          'SELECT name FROM e2e ORDER BY id'
+        )
+      }
+    }, db)
+    expect(result.count).toBe(2)
+    expect(result.thrown).toBe('abort transaction')
+    expect(result.rows).toEqual([{ name: 'first' }, { name: 'second' }])
+  })
+
+  it('reusing a finished transaction rejects', async () => {
+    const error = await tauriError(async (api, db) => {
+      const database = api.sql.get(db)
+      const tx = await database.beginTransaction()
+      await tx.commit()
+      await tx.execute('INSERT INTO e2e (name) VALUES ($1)', ['after-commit'])
+    }, db)
+    expect(error).toMatch(/transaction \d+ not found/)
+  })
 })

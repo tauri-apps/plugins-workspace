@@ -28,6 +28,32 @@ Also allows to load or close a connection.
 <tr>
 <td>
 
+`sql:allow-begin-transaction`
+
+</td>
+<td>
+
+Enables the begin_transaction command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`sql:deny-begin-transaction`
+
+</td>
+<td>
+
+Denies the begin_transaction command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `sql:allow-close`
 
 </td>
@@ -47,6 +73,32 @@ Enables the close command without any pre-configured scope.
 <td>
 
 Denies the close command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`sql:allow-commit-transaction`
+
+</td>
+<td>
+
+Enables the commit_transaction command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`sql:deny-commit-transaction`
+
+</td>
+<td>
+
+Denies the commit_transaction command without any pre-configured scope.
 
 </td>
 </tr>
@@ -99,6 +151,32 @@ Enables the load command without any pre-configured scope.
 <td>
 
 Denies the load command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`sql:allow-rollback-transaction`
+
+</td>
+<td>
+
+Enables the rollback_transaction command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`sql:deny-rollback-transaction`
+
+</td>
+<td>
+
+Denies the rollback_transaction command without any pre-configured scope.
 
 </td>
 </tr>
