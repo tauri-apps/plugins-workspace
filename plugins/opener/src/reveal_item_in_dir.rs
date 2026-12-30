@@ -211,6 +211,7 @@ mod imp {
     use super::*;
     use std::collections::HashMap;
     use std::path::PathBuf;
+    use zbus::zvariant::{Fd, OwnedObjectPath, Value};
 
     pub fn reveal_items_in_dir(paths: &[PathBuf]) -> crate::Result<()> {
         // `zbus::blocking` starts its own tokio runtime when zbus is built with the `tokio` feature,
@@ -268,26 +269,26 @@ mod imp {
         path: &Path,
         connection: &zbus::blocking::Connection,
     ) -> crate::Result<()> {
-        let uri = url::Url::from_file_path(path)
-            .map_err(|_| crate::Error::FailedToConvertPathToFileUrl)?;
-
         #[zbus::proxy(
-            interface = "org.freedesktop.portal.Desktop",
-            default_service = "org.freedesktop.portal.OpenURI",
+            interface = "org.freedesktop.portal.OpenURI",
+            default_service = "org.freedesktop.portal.Desktop",
             default_path = "/org/freedesktop/portal/desktop"
         )]
-        trait PortalDesktop {
+        trait OpenURI {
             async fn OpenDirectory(
                 &self,
-                arg1: &str,
-                name: &str,
-                arg3: HashMap<&str, &str>,
-            ) -> crate::Result<()>;
+                parent_window: &str,
+                fd: Fd<'_>,
+                options: HashMap<&str, Value<'_>>,
+            ) -> crate::Result<OwnedObjectPath>;
         }
 
-        let proxy = PortalDesktopProxyBlocking::new(connection)?;
+        let file = std::fs::File::open(path)?;
+        let proxy = OpenURIProxyBlocking::new(connection)?;
 
-        proxy.OpenDirectory("", uri.as_str(), HashMap::new())
+        proxy.OpenDirectory("", Fd::from(&file), HashMap::new())?;
+
+        Ok(())
     }
 }
 
