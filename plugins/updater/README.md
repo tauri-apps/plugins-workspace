@@ -76,6 +76,19 @@ if (update) {
 
 Note that for these APIs to work you have to properly configure the updater first and generate updater artifacts. Please refer to the [guide on our website](https://v2.tauri.app/plugin/updater/) for this.
 
+### Windows installer arguments
+
+If you distribute both NSIS and WiX (MSI) updates, put installer-specific arguments under `plugins.updater.windows` in `tauri.conf.json`. For example, this skips shortcut creation for NSIS and sets an MSI property only for `msiexec.exe`.
+
+```json
+{
+  "nsisInstallerArgs": ["/NS"],
+  "msiInstallerArgs": ["MYPROPERTY=1"]
+}
+```
+
+The updater passes `installerArgs` to both installers, followed by the arguments for the downloaded installer and then any arguments added with the Rust builders. Move flags such as `/NS` out of `installerArgs` to keep them out of the MSI command line.
+
 ## Contributing
 
 PRs accepted. Please make sure to read the Contributing Guide before making a pull request.

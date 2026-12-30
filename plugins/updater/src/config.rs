@@ -75,15 +75,27 @@ impl Display for WindowsUpdateInstallMode {
 #[derive(Debug, Clone, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct WindowsConfig {
-    /// Additional arguments given to the NSIS or WiX installer.
-    ///
-    /// Note: this applies to both WiX and NSIS installers
+    /// Additional arguments for both installers, before any installer-specific arguments.
     #[serde(
         default,
         alias = "installer-args",
         deserialize_with = "deserialize_os_string"
     )]
     pub installer_args: Vec<OsString>,
+    /// Additional arguments passed only to the NSIS installer.
+    #[serde(
+        default,
+        alias = "nsis-installer-args",
+        deserialize_with = "deserialize_os_string"
+    )]
+    pub nsis_installer_args: Vec<OsString>,
+    /// Additional arguments passed only to `msiexec.exe` for WiX (MSI) installers.
+    #[serde(
+        default,
+        alias = "msi-installer-args",
+        deserialize_with = "deserialize_os_string"
+    )]
+    pub msi_installer_args: Vec<OsString>,
     /// Updating mode, defaults to `passive` mode.
     ///
     /// See [`WindowsUpdateInstallMode`] for more info.

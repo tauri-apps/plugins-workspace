@@ -83,9 +83,12 @@ impl<R: Runtime, T: Manager<R>> UpdaterExt<R> for T {
             target,
             version_comparator,
             headers,
+            installer_args,
         } = self.state::<UpdaterState>().inner();
 
-        let mut builder = UpdaterBuilder::new(app, config.clone()).headers(headers.clone());
+        let mut builder = UpdaterBuilder::new(app, config.clone())
+            .headers(headers.clone())
+            .installer_args(installer_args.iter().cloned());
 
         if let Some(target) = target {
             builder = builder.target(target);
@@ -129,6 +132,7 @@ struct UpdaterState {
     config: Config,
     version_comparator: Option<VersionComparator>,
     headers: HeaderMap,
+    installer_args: Vec<OsString>,
 }
 
 /// Builder for the updater plugin.
@@ -181,7 +185,7 @@ impl Builder {
         self
     }
 
-    /// Adds an additional argument to pass to the Windows installer.
+    /// Appends arguments for both Windows installers after the configured arguments.
     pub fn installer_args<I, S>(mut self, args: I) -> Self
     where
         I: IntoIterator<Item = S>,
@@ -191,7 +195,7 @@ impl Builder {
         self
     }
 
-    /// Adds multiple additional arguments to pass to the Windows installer.
+    /// Appends an argument for both Windows installers after the configured arguments.
     pub fn installer_arg<S>(mut self, arg: S) -> Self
     where
         S: Into<OsString>,
@@ -200,10 +204,8 @@ impl Builder {
         self
     }
 
-    /// Removes all the additional arguments to pass to the Windows installer.
-    ///
-    /// Note: this only removes the additional arguments added through [`Self::installer_args`],
-    /// not the ones managed by us (e.g. `/UPDATER` flag passed to the NSIS installer)
+    /// Clears the arguments added through [`Self::installer_arg`] and [`Self::installer_args`].
+    /// Arguments from the plugin configuration are preserved.
     pub fn clear_installer_args(mut self) -> Self {
         self.installer_args.clear();
         self
@@ -271,14 +273,12 @@ impl Builder {
                 if let Some(pubkey) = pubkey {
                     config.pubkey = pubkey;
                 }
-                if let Some(windows) = &mut config.windows {
-                    windows.installer_args.extend(installer_args);
-                }
                 app.manage(UpdaterState {
                     target,
                     config,
                     version_comparator,
                     headers,
+                    installer_args,
                 });
                 Ok(())
             })
