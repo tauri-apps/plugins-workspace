@@ -207,11 +207,7 @@ impl UpdaterBuilder {
         Self {
             context: UpdaterContext {
                 #[cfg(windows)]
-                installer_args: config
-                    .windows
-                    .as_ref()
-                    .map(|w| w.installer_args.clone())
-                    .unwrap_or_default(),
+                installer_args: Vec::new(),
                 config,
                 configure_client: None,
                 #[cfg(target_os = "macos")]
@@ -385,17 +381,18 @@ impl UpdaterBuilder {
         self
     }
 
-    /// Removes all the additional arguments to pass to the Windows installer.
-    ///
-    /// Note: this only removes the additional arguments added through
-    /// [`Self::installer_arg`], [`crate::Builder::installer_arg`]
-    /// and the `plugins > updater > windows > installerArgs` config,
-    /// not the ones managed by us (e.g. `/UPDATER` flag passed to the NSIS installer)
+    /// Clears shared and installer-specific arguments from the configuration and both builders.
+    /// The install mode and updater-managed arguments such as `/UPDATE` are preserved.
     #[cfg_attr(not(windows), allow(unused))]
     pub fn clear_installer_args(mut self) -> Self {
         #[cfg(windows)]
         {
             self.context.installer_args.clear();
+            if let Some(windows) = &mut self.context.config.windows {
+                windows.installer_args.clear();
+                windows.nsis_installer_args.clear();
+                windows.msi_installer_args.clear();
+            }
         }
         self
     }
@@ -987,16 +984,6 @@ impl WindowsUpdaterType {
     }
 }
 
-#[cfg(windows)]
-impl Config {
-    fn install_mode(&self) -> crate::config::WindowsUpdateInstallMode {
-        self.windows
-            .as_ref()
-            .map(|w| w.install_mode.clone())
-            .unwrap_or_default()
-    }
-}
-
 /// Windows
 #[cfg(windows)]
 impl Update {
@@ -1052,72 +1039,67 @@ impl Update {
         std::process::exit(0);
     }
 
-    fn updater_parameters(&self, updater_type: &WindowsUpdaterType) -> OsString {
-        let install_mode = self.context.config.install_mode();
-        let current_args = &self.context.current_exe_args[1..];
-
-        match updater_type {
-            WindowsUpdaterType::Nsis { .. } => {
-                let mut installer_args: Vec<&OsStr> = Vec::new();
-                installer_args.extend(install_mode.nsis_args().iter().map(OsStr::new));
-                installer_args.push(OsStr::new("/UPDATE"));
-
-                let nsis_current_exe_arg;
-                if self.context.restart_after_install {
-                    nsis_current_exe_arg = current_args
-                        .iter()
-                        .map(escape_nsis_current_exe_arg)
-                        .collect::<Vec<_>>();
-
-                    installer_args.extend(
-                        install_mode
-                            .nsis_restart_after_install_args()
-                            .iter()
-                            .map(OsStr::new),
-                    );
-                    installer_args.push(OsStr::new("/ARGS"));
-                    installer_args.extend(nsis_current_exe_arg.iter().map(OsStr::new));
-                }
-
-                installer_args.extend(self.installer_args());
-
-                installer_args.join(OsStr::new(" "))
-            }
-            WindowsUpdaterType::Msi { path, .. } => {
-                let mut installer_args: Vec<&OsStr> = vec![OsStr::new("/i"), path.as_os_str()];
-                installer_args.extend(install_mode.msiexec_args().iter().map(OsStr::new));
-                installer_args.push(OsStr::new("/promptrestart"));
-                installer_args.extend(self.installer_args());
-
-                let msi_current_exe_arg;
-                if self.context.restart_after_install {
-                    msi_current_exe_arg = format!(
-                        "LAUNCHAPPARGS=\"{}\"",
-                        current_args
-                            .iter()
-                            .map(escape_msi_property_arg)
-                            .collect::<Vec<_>>()
-                            .join(" ")
-                    );
-
-                    installer_args.extend(
-                        install_mode
-                            .msi_restart_after_install_args()
-                            .iter()
-                            .map(OsStr::new),
-                    );
-                    installer_args.push(OsStr::new(&msi_current_exe_arg));
-                }
-
-                installer_args.join(OsStr::new(" "))
-            }
-        }
+    fn installer_args<'a>(
+        &'a self,
+        shared: &'a [OsString],
+        specific: &'a [OsString],
+    ) -> impl Iterator<Item = &'a OsStr> {
+        // Builder arguments come last so NSIS can consume a trailing /D=path.
+        shared
+            .iter()
+            .chain(specific)
+            .chain(&self.context.installer_args)
+            .map(OsString::as_os_str)
     }
 
-    fn installer_args(
-        &self,
-    ) -> std::iter::Map<std::slice::Iter<'_, OsString>, fn(&OsString) -> &OsStr> {
-        self.context.installer_args.iter().map(OsStr::new)
+    fn updater_parameters(&self, updater_type: &WindowsUpdaterType) -> OsString {
+        let defaults = crate::config::WindowsConfig::default();
+        let windows = self.context.config.windows.as_ref().unwrap_or(&defaults);
+        let mode = &windows.install_mode;
+        let shared = &windows.installer_args;
+        let current_args = self.context.current_exe_args.iter().skip(1);
+
+        let mut args: Vec<&OsStr> = Vec::new();
+        let nsis_current_args;
+        let msi_current_args;
+        match updater_type {
+            WindowsUpdaterType::Nsis { .. } => {
+                args.extend(mode.nsis_args().iter().map(OsStr::new));
+                args.push(OsStr::new("/UPDATE"));
+
+                if self.context.restart_after_install {
+                    nsis_current_args = current_args
+                        .map(escape_nsis_current_exe_arg)
+                        .collect::<Vec<_>>();
+                    args.extend(
+                        mode.nsis_restart_after_install_args()
+                            .iter()
+                            .map(OsStr::new),
+                    );
+                    args.push(OsStr::new("/ARGS"));
+                    args.extend(nsis_current_args.iter().map(OsString::as_os_str));
+                }
+
+                args.extend(self.installer_args(shared, &windows.nsis_installer_args));
+            }
+            WindowsUpdaterType::Msi { path, .. } => {
+                args.extend([OsStr::new("/i"), path.as_os_str()]);
+                args.extend(mode.msiexec_args().iter().map(OsStr::new));
+                args.push(OsStr::new("/promptrestart"));
+                args.extend(self.installer_args(shared, &windows.msi_installer_args));
+
+                if self.context.restart_after_install {
+                    let launch_args = current_args
+                        .map(escape_msi_property_arg)
+                        .collect::<Vec<_>>()
+                        .join(" ");
+                    msi_current_args = format!("LAUNCHAPPARGS=\"{launch_args}\"");
+                    args.extend(mode.msi_restart_after_install_args().iter().map(OsStr::new));
+                    args.push(OsStr::new(&msi_current_args));
+                }
+            }
+        }
+        args.join(OsStr::new(" "))
     }
 
     fn extract(&self, bytes: &[u8]) -> Result<WindowsUpdaterType> {
@@ -2156,6 +2138,146 @@ mod offline_tests {
 
     fn updater() -> Updater {
         builder().build().unwrap()
+    }
+
+    #[cfg(windows)]
+    fn windows_builder(windows: Value, plugin: crate::Builder) -> UpdaterBuilder {
+        use crate::UpdaterExt;
+        use tauri::test::{mock_builder, mock_context, noop_assets};
+
+        let mut context = mock_context(noop_assets());
+        context.config_mut().plugins.0.insert(
+            "updater".into(),
+            json!({
+                "pubkey": encode(PUBLIC_KEY),
+                "endpoints": ["https://example.invalid/update"],
+                "windows": windows,
+            }),
+        );
+        let app = mock_builder()
+            .plugin(plugin.build())
+            .build(context)
+            .unwrap();
+        let mut builder = app.updater_builder().target("test-target");
+        // Keep the test runner's arguments out of the app's restart arguments.
+        builder.context.current_exe_args = vec!["app.exe".into(), "--flag".into()];
+        builder
+    }
+
+    #[cfg(windows)]
+    fn windows_parameters(builder: UpdaterBuilder) -> (OsString, OsString) {
+        let update = builder
+            .build()
+            .unwrap()
+            .restore_update(manifest())
+            .unwrap()
+            .unwrap();
+        let nsis = WindowsUpdaterType::nsis("setup.exe".into(), None);
+        let msi = WindowsUpdaterType::msi("my app.msi".into(), None);
+        (
+            update.updater_parameters(&nsis),
+            update.updater_parameters(&msi),
+        )
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_installer_args_are_scoped_to_the_downloaded_installer() {
+        let windows = json!({
+            "installMode": "quiet",
+            "nsisInstallerArgs": ["/NS"],
+            "msiInstallerArgs": ["MYPROPERTY=1"]
+        });
+        let builder = windows_builder(windows, crate::Builder::new()).restart_after_install(false);
+        let (nsis, msi) = windows_parameters(builder);
+
+        assert_eq!(nsis, "/S /UPDATE /NS");
+        assert_eq!(msi, r#"/i "my app.msi" /quiet /promptrestart MYPROPERTY=1"#);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_installer_args_preserve_shared_and_builder_args() {
+        let windows = json!({
+            "installerArgs": ["/common"],
+            "nsis-installer-args": ["/NS"],
+            "msi-installer-args": ["PROPERTY=1"]
+        });
+        let plugin = crate::Builder::new().installer_arg("/plugin");
+        let builder = windows_builder(windows, plugin).installer_args(["/instance"]);
+        let (nsis, msi) = windows_parameters(builder);
+
+        assert_eq!(
+            nsis,
+            "/P /UPDATE /R /ARGS --flag /common /NS /plugin /instance"
+        );
+        assert_eq!(
+            msi,
+            r#"/i "my app.msi" /passive /promptrestart /common PROPERTY=1 /plugin /instance AUTOLAUNCHAPP=True LAUNCHAPPARGS="--flag""#
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_installer_args_keep_nsis_install_directory_last() {
+        let windows = json!({ "installMode": "quiet", "nsisInstallerArgs": ["/NS"] });
+        let builder =
+            windows_builder(windows, crate::Builder::new()).installer_arg(r"/D=C:\My App");
+        let (nsis, _) = windows_parameters(builder);
+        assert_eq!(nsis, r"/S /UPDATE /R /ARGS --flag /NS /D=C:\My App");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_installer_args_work_without_windows_config() {
+        let builder = || {
+            windows_builder(Value::Null, crate::Builder::new().installer_arg("/extra"))
+                .restart_after_install(false)
+        };
+        let (nsis, msi) = windows_parameters(builder());
+        assert_eq!(nsis, "/P /UPDATE /extra");
+        assert_eq!(msi, r#"/i "my app.msi" /passive /promptrestart /extra"#);
+
+        let (nsis, msi) = windows_parameters(builder().clear_installer_args());
+        assert_eq!(nsis, "/P /UPDATE");
+        assert_eq!(msi, r#"/i "my app.msi" /passive /promptrestart"#);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_installer_args_clear_all_custom_args_but_keep_install_mode() {
+        let windows = json!({
+            "installMode": "quiet",
+            "installer-args": ["shared"],
+            "nsisInstallerArgs": ["/NS"],
+            "msiInstallerArgs": ["PROPERTY=1"]
+        });
+        let plugin = crate::Builder::new().installer_args(["plugin"]);
+        let builder = windows_builder(windows, plugin)
+            .installer_arg("instance")
+            .clear_installer_args()
+            .installer_arg("new")
+            .restart_after_install(false);
+        let (nsis, msi) = windows_parameters(builder);
+
+        assert_eq!(nsis, "/S /UPDATE new");
+        assert_eq!(msi, r#"/i "my app.msi" /quiet /promptrestart new"#);
+    }
+
+    #[test]
+    fn windows_installer_args_reject_invalid_values() {
+        for windows in [
+            json!({ "nsisInstallerArgs": "/NS" }),
+            json!({ "msiInstallerArgs": [1] }),
+        ] {
+            assert!(
+                serde_json::from_value::<Config>(json!({
+                    "pubkey": encode(PUBLIC_KEY),
+                    "windows": windows,
+                }))
+                .is_err()
+            );
+        }
     }
 
     fn manifest() -> Value {
