@@ -51,6 +51,8 @@ pub(crate) type SingleInstanceCallback<R> =
 /// forwarded to [`tauri-plugin-deep-link`](https://crates.io/crates/tauri-plugin-deep-link)
 /// before `f` runs.
 ///
+/// `f` is called on a background thread, not on the main thread.
+///
 /// The second instance never reaches [`tauri::Builder::run`]: it hands its arguments and working
 /// directory off to the first instance and exits immediately.
 pub fn init<R: Runtime, F: FnMut(&AppHandle<R>, Vec<String>, String) + Send + Sync + 'static>(
