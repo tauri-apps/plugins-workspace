@@ -833,6 +833,7 @@ mod android {
         vibration: bool,
         importance: Importance,
         visibility: Option<Visibility>,
+        group: Option<String>,
     }
 
     /// Builder for a [`Channel`], created with [`Channel::builder`].
@@ -858,6 +859,7 @@ mod android {
                 vibration: false,
                 importance: Default::default(),
                 visibility: None,
+                group: None,
             })
         }
 
@@ -909,6 +911,11 @@ mod android {
         pub fn visibility(&self) -> Option<Visibility> {
             self.visibility
         }
+
+        /// The identifier of the [`ChannelGroup`] this channel belongs to.
+        pub fn group(&self) -> Option<&str> {
+            self.group.as_deref()
+        }
     }
 
     impl ChannelBuilder {
@@ -956,8 +963,81 @@ mod android {
             self
         }
 
+        /// Sets the identifier of the [`ChannelGroup`] this channel belongs to.
+        ///
+        /// The group must be created with `Notification::create_channel_group` before creating
+        /// the channel.
+        pub fn group(mut self, group: impl Into<String>) -> Self {
+            self.0.group.replace(group.into());
+            self
+        }
+
         /// Builds the [`Channel`].
         pub fn build(self) -> Channel {
+            self.0
+        }
+    }
+
+    /// A notification channel group used to organize related [`Channel`]s in system settings.
+    ///
+    /// Channels reference a group through [`ChannelBuilder::group`]. Only available on Android.
+    /// Use [`ChannelGroup::builder`] to construct one.
+    #[derive(Debug, Serialize, Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    pub struct ChannelGroup {
+        id: String,
+        name: String,
+        description: Option<String>,
+    }
+
+    /// Builder for a [`ChannelGroup`], created with [`ChannelGroup::builder`].
+    ///
+    /// Only available on Android.
+    #[derive(Debug)]
+    pub struct ChannelGroupBuilder(ChannelGroup);
+
+    impl ChannelGroup {
+        /// Creates a builder for a channel group with the given identifier and user visible name.
+        ///
+        /// The description defaults to [`None`]; call [`ChannelGroupBuilder::build`] to get the
+        /// [`ChannelGroup`].
+        pub fn builder(id: impl Into<String>, name: impl Into<String>) -> ChannelGroupBuilder {
+            ChannelGroupBuilder(Self {
+                id: id.into(),
+                name: name.into(),
+                description: None,
+            })
+        }
+
+        /// The identifier of this channel group.
+        pub fn id(&self) -> &str {
+            &self.id
+        }
+
+        /// The user visible name of this channel group.
+        pub fn name(&self) -> &str {
+            &self.name
+        }
+
+        /// The user visible description of this channel group.
+        ///
+        /// Only supported on Android 9 (API 28) and later.
+        pub fn description(&self) -> Option<&str> {
+            self.description.as_deref()
+        }
+    }
+
+    impl ChannelGroupBuilder {
+        /// Sets the user visible description of the channel group.
+        ///
+        /// Only supported on Android 9 (API 28) and later.
+        pub fn description(mut self, description: impl Into<String>) -> Self {
+            self.0.description.replace(description.into());
+            self
+        }
+
+        /// Builds the [`ChannelGroup`].
+        pub fn build(self) -> ChannelGroup {
             self.0
         }
     }

@@ -27,5 +27,8 @@ permissions = [
   "allow-list-channels",
   "allow-delete-channel",
   "allow-create-channel",
+  "allow-list-channel-groups",
+  "allow-delete-channel-group",
+  "allow-create-channel-group",
   "allow-permission-state",
 ]

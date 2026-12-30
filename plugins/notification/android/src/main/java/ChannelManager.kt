@@ -5,6 +5,7 @@
 package app.tauri.notification
 
 import android.app.NotificationChannel
+import android.app.NotificationChannelGroup
 import android.app.NotificationManager
 import android.content.ContentResolver
 import android.content.Context
@@ -42,10 +43,23 @@ class Channel {
   var vibration: Boolean? = null
   var importance: Importance? = null
   var visibility: Visibility? = null
+  var group: String? = null
+}
+
+@InvokeArg
+class ChannelGroup {
+  lateinit var id: String
+  lateinit var name: String
+  var description: String? = null
 }
 
 @InvokeArg
 class DeleteChannelArgs {
+  lateinit var id: String
+}
+
+@InvokeArg
+class DeleteChannelGroupArgs {
   lateinit var id: String
 }
 
@@ -75,6 +89,7 @@ class ChannelManager(private var context: Context) {
         (channel.importance ?: Importance.Default).value
       )
       notificationChannel.description = channel.description
+      notificationChannel.group = channel.group
       notificationChannel.lockscreenVisibility = (channel.visibility ?: Visibility.Private).value
       notificationChannel.enableVibration(channel.vibration ?: false)
       notificationChannel.enableLights(channel.lights ?: false)
@@ -138,6 +153,7 @@ class ChannelManager(private var context: Context) {
         channel.vibration = notificationChannel.shouldVibrate()
         channel.importance = Importance.values().firstOrNull { it.value == notificationChannel.importance }
         channel.visibility = Visibility.values().firstOrNull { it.value == notificationChannel.lockscreenVisibility }
+        channel.group = notificationChannel.group
 
         channels.add(channel)
       }
@@ -146,6 +162,53 @@ class ChannelManager(private var context: Context) {
 
     } else {
       invoke.reject("channel not available")
+    }
+  }
+
+  fun createChannelGroup(invoke: Invoke) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      val group = invoke.parseArgs(ChannelGroup::class.java)
+      val channelGroup = NotificationChannelGroup(group.id, group.name)
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        channelGroup.description = group.description
+      }
+      notificationManager?.createNotificationChannelGroup(channelGroup)
+      invoke.resolve()
+    } else {
+      invoke.reject("channel group not available")
+    }
+  }
+
+  fun deleteChannelGroup(invoke: Invoke) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      val args = invoke.parseArgs(DeleteChannelGroupArgs::class.java)
+      notificationManager?.deleteNotificationChannelGroup(args.id)
+      invoke.resolve()
+    } else {
+      invoke.reject("channel group not available")
+    }
+  }
+
+  fun listChannelGroups(invoke: Invoke) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      val notificationChannelGroups: List<NotificationChannelGroup> =
+        notificationManager?.notificationChannelGroups ?: listOf()
+
+      val groups = mutableListOf<ChannelGroup>()
+
+      for (notificationChannelGroup in notificationChannelGroups) {
+        val group = ChannelGroup()
+        group.id = notificationChannelGroup.id
+        group.name = notificationChannelGroup.name.toString()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+          group.description = notificationChannelGroup.description
+        }
+        groups.add(group)
+      }
+
+      invoke.resolveObject(groups)
+    } else {
+      invoke.reject("channel group not available")
     }
   }
 }

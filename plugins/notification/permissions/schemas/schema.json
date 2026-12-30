@@ -343,6 +343,18 @@
           "markdownDescription": "Denies the create_channel command without any pre-configured scope."
         },
         {
+          "description": "Enables the create_channel_group command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-create-channel-group",
+          "markdownDescription": "Enables the create_channel_group command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the create_channel_group command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-create-channel-group",
+          "markdownDescription": "Denies the create_channel_group command without any pre-configured scope."
+        },
+        {
           "description": "Enables the delete_channel command without any pre-configured scope.",
           "type": "string",
           "const": "allow-delete-channel",
@@ -353,6 +365,18 @@
           "type": "string",
           "const": "deny-delete-channel",
           "markdownDescription": "Denies the delete_channel command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the delete_channel_group command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-delete-channel-group",
+          "markdownDescription": "Enables the delete_channel_group command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the delete_channel_group command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-delete-channel-group",
+          "markdownDescription": "Denies the delete_channel_group command without any pre-configured scope."
         },
         {
           "description": "Enables the get_active command without any pre-configured scope.",
@@ -389,6 +413,18 @@
           "type": "string",
           "const": "deny-is-permission-granted",
           "markdownDescription": "Denies the is_permission_granted command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the list_channel_groups command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-list-channel-groups",
+          "markdownDescription": "Enables the list_channel_groups command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the list_channel_groups command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-list-channel-groups",
+          "markdownDescription": "Denies the list_channel_groups command without any pre-configured scope."
         },
         {
           "description": "Enables the list_channels command without any pre-configured scope.",
@@ -499,10 +535,10 @@
           "markdownDescription": "Denies the show command without any pre-configured scope."
         },
         {
-          "description": "This permission set configures which\nnotification features are by default exposed.\n\n#### Granted Permissions\n\nIt allows all notification related features.\n\n\n#### This default permission set includes:\n\n- `allow-is-permission-granted`\n- `allow-request-permission`\n- `allow-notify`\n- `allow-register-action-types`\n- `allow-register-listener`\n- `allow-remove-listener`\n- `allow-cancel`\n- `allow-get-pending`\n- `allow-remove-active`\n- `allow-get-active`\n- `allow-check-permissions`\n- `allow-show`\n- `allow-batch`\n- `allow-list-channels`\n- `allow-delete-channel`\n- `allow-create-channel`\n- `allow-permission-state`",
+          "description": "This permission set configures which\nnotification features are by default exposed.\n\n#### Granted Permissions\n\nIt allows all notification related features.\n\n\n#### This default permission set includes:\n\n- `allow-is-permission-granted`\n- `allow-request-permission`\n- `allow-notify`\n- `allow-register-action-types`\n- `allow-register-listener`\n- `allow-remove-listener`\n- `allow-cancel`\n- `allow-get-pending`\n- `allow-remove-active`\n- `allow-get-active`\n- `allow-check-permissions`\n- `allow-show`\n- `allow-batch`\n- `allow-list-channels`\n- `allow-delete-channel`\n- `allow-create-channel`\n- `allow-list-channel-groups`\n- `allow-delete-channel-group`\n- `allow-create-channel-group`\n- `allow-permission-state`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "This permission set configures which\nnotification features are by default exposed.\n\n#### Granted Permissions\n\nIt allows all notification related features.\n\n\n#### This default permission set includes:\n\n- `allow-is-permission-granted`\n- `allow-request-permission`\n- `allow-notify`\n- `allow-register-action-types`\n- `allow-register-listener`\n- `allow-remove-listener`\n- `allow-cancel`\n- `allow-get-pending`\n- `allow-remove-active`\n- `allow-get-active`\n- `allow-check-permissions`\n- `allow-show`\n- `allow-batch`\n- `allow-list-channels`\n- `allow-delete-channel`\n- `allow-create-channel`\n- `allow-permission-state`"
+          "markdownDescription": "This permission set configures which\nnotification features are by default exposed.\n\n#### Granted Permissions\n\nIt allows all notification related features.\n\n\n#### This default permission set includes:\n\n- `allow-is-permission-granted`\n- `allow-request-permission`\n- `allow-notify`\n- `allow-register-action-types`\n- `allow-register-listener`\n- `allow-remove-listener`\n- `allow-cancel`\n- `allow-get-pending`\n- `allow-remove-active`\n- `allow-get-active`\n- `allow-check-permissions`\n- `allow-show`\n- `allow-batch`\n- `allow-list-channels`\n- `allow-delete-channel`\n- `allow-create-channel`\n- `allow-list-channel-groups`\n- `allow-delete-channel-group`\n- `allow-create-channel-group`\n- `allow-permission-state`"
         }
       ]
     }
