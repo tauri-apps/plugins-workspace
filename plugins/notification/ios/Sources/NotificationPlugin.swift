@@ -22,7 +22,7 @@ enum ShowNotificationError: LocalizedError {
   }
 }
 
-enum ScheduleEveryKind: String, Decodable {
+enum ScheduleEveryKind: String, Codable {
   case year
   case month
   case twoWeeks
@@ -33,7 +33,7 @@ enum ScheduleEveryKind: String, Decodable {
   case second
 }
 
-struct ScheduleInterval: Decodable {
+struct ScheduleInterval: Codable {
   var year: Int?
   var month: Int?
   var day: Int?
@@ -43,7 +43,7 @@ struct ScheduleInterval: Decodable {
   var second: Int?
 }
 
-enum NotificationSchedule: Decodable {
+enum NotificationSchedule: Codable {
   case at(date: String, repeating: Bool)
   case interval(interval: ScheduleInterval)
   case every(interval: ScheduleEveryKind, count: Int)
