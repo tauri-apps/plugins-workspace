@@ -133,6 +133,9 @@ const COMMANDS: &[Command] = &[
     Command::new("size"),
     Command::new("start_accessing_security_scoped_resource"),
     Command::new("stop_accessing_security_scoped_resource"),
+    Command::new("take_persistable_bookmark"),
+    Command::new("release_persistable_bookmark"),
+    Command::new("get_path_from_bookmark"),
 ];
 
 fn main() {

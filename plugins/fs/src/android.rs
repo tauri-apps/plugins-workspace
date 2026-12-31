@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-License-Identifier: MIT
 
+use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tauri::{AppHandle, Runtime, plugin::PluginApi};
 
@@ -28,6 +29,95 @@ pub fn init<R: Runtime, C: DeserializeOwned>(
 }
 
 impl<R: Runtime> Fs<R> {
+    /// Creates bookmark data for a path and retains Android URI permissions when needed.
+    ///
+    /// # Errors
+    ///
+    /// Returns an `InvalidInput` error if `uri` is not a `content://` URI. The Android system
+    /// may also reject the request if the URI was not granted with persistable permissions.
+    pub fn take_persistable_bookmark<P: Into<FilePath>>(
+        &self,
+        path: P,
+        read: bool,
+        write: bool,
+    ) -> std::io::Result<crate::BookmarkData> {
+        let path = path.into();
+        let uri = match &path {
+            FilePath::Url(uri) if uri.scheme() == "content" => uri,
+            _ => {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    "persistable URI permissions require a content:// URI",
+                ));
+            }
+        };
+
+        self.0
+            .run_mobile_plugin::<()>(
+                "takePersistableUriPermission",
+                PersistableUriPermissionPayload {
+                    uri: uri.as_str(),
+                    read,
+                    write,
+                },
+            )
+            .map_err(|error| {
+                std::io::Error::other(format!(
+                    "failed to take persistable URI permission: {error}"
+                ))
+            })?;
+        Ok(crate::encode_bookmark_path(&path))
+    }
+
+    /// Resolves bookmark data to its file path or URL.
+    pub fn get_path_from_bookmark(
+        &self,
+        bookmark: crate::BookmarkData,
+    ) -> std::io::Result<crate::ReturnedBookmark> {
+        Ok(crate::ReturnedBookmark {
+            path: crate::decode_bookmark_path(&bookmark)?,
+            should_refresh: false,
+        })
+    }
+
+    /// Releases persistable read and/or write permission for a `content://` URI.
+    ///
+    /// # Errors
+    ///
+    /// Returns an `InvalidInput` error if `uri` is not a `content://` URI. The Android system
+    /// may also reject the request if the URI permission is not currently held.
+    pub fn release_persistable_bookmark<P: Into<FilePath>>(
+        &self,
+        path: P,
+        read: bool,
+        write: bool,
+    ) -> std::io::Result<()> {
+        let uri = match path.into() {
+            FilePath::Url(uri) if uri.scheme() == "content" => uri,
+            _ => {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    "persistable URI permissions require a content:// URI",
+                ));
+            }
+        };
+
+        self.0
+            .run_mobile_plugin(
+                "releasePersistableUriPermission",
+                PersistableUriPermissionPayload {
+                    uri: uri.as_str(),
+                    read,
+                    write,
+                },
+            )
+            .map_err(|error| {
+                std::io::Error::other(format!(
+                    "failed to release persistable URI permission: {error}"
+                ))
+            })
+    }
+
     /// Open a file.
     ///
     /// # Platform-specific
@@ -84,4 +174,12 @@ impl<R: Runtime> Fs<R> {
             )))
         }
     }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PersistableUriPermissionPayload<'a> {
+    uri: &'a str,
+    read: bool,
+    write: bool,
 }

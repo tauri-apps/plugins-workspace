@@ -3099,6 +3099,32 @@ Denies the ftruncate command without any pre-configured scope.
 <tr>
 <td>
 
+`fs:allow-get-path-from-bookmark`
+
+</td>
+<td>
+
+Enables the get_path_from_bookmark command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`fs:deny-get-path-from-bookmark`
+
+</td>
+<td>
+
+Denies the get_path_from_bookmark command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `fs:allow-lstat`
 
 </td>
@@ -3333,6 +3359,32 @@ Denies the read_text_file_lines_next command without any pre-configured scope.
 <tr>
 <td>
 
+`fs:allow-release-persistable-bookmark`
+
+</td>
+<td>
+
+Enables the release_persistable_bookmark command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`fs:deny-release-persistable-bookmark`
+
+</td>
+<td>
+
+Denies the release_persistable_bookmark command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `fs:allow-remove`
 
 </td>
@@ -3508,6 +3560,32 @@ Enables the stop_accessing_security_scoped_resource command without any pre-conf
 <td>
 
 Denies the stop_accessing_security_scoped_resource command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`fs:allow-take-persistable-bookmark`
+
+</td>
+<td>
+
+Enables the take_persistable_bookmark command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`fs:deny-take-persistable-bookmark`
+
+</td>
+<td>
+
+Denies the take_persistable_bookmark command without any pre-configured scope.
 
 </td>
 </tr>

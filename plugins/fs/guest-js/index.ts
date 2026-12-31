@@ -1636,6 +1636,123 @@ async function stopAccessingSecurityScopedResource(
   })
 }
 
+/**
+ * Permissions retained with an Android persistable URI bookmark.
+ *
+ * @since 2.10.0
+ */
+interface PersistableBookmarkOptions {
+  /** Whether to retain read permission. Defaults to `true`. */
+  read?: boolean
+  /** Whether to retain write permission. Defaults to `false`. */
+  write?: boolean
+}
+
+/**
+ * The path resolved from bookmark data and whether the bookmark needs refreshing.
+ *
+ * @since 2.10.0
+ */
+interface ReturnedBookmark {
+  path: string
+  shouldRefresh: boolean
+}
+
+/**
+ * Creates a bookmark for a file URL or path that can be stored and resolved later.
+ *
+ * #### Platform-specific
+ *
+ * - **iOS:** Creates a security-scoped bookmark.
+ * - **Android:** Persists the requested permissions for a `content://` URI.
+ * - **Other platforms:** Encodes the path as bookmark data.
+ *
+ * @example
+ * ```typescript
+ * import { takePersistableBookmark } from '@tauri-apps/plugin-fs'
+ *
+ * const bookmark = await takePersistableBookmark('file:///path/to/file.txt')
+ * ```
+ *
+ * @param path The path or URL to create a bookmark for.
+ * @param options Permissions to retain on Android.
+ * @since 2.10.0
+ */
+async function takePersistableBookmark(
+  path: string | URL,
+  options?: PersistableBookmarkOptions
+): Promise<number[]> {
+  if (
+    path instanceof URL
+    && path.protocol !== 'file:'
+    && path.protocol !== 'content:'
+  ) {
+    throw new TypeError('Must be a file or content URL.')
+  }
+
+  return await invoke('plugin:fs|take_persistable_bookmark', {
+    path: path instanceof URL ? path.toString() : path,
+    options
+  })
+}
+
+/**
+ * Releases retained permissions for a previously bookmarked path.
+ *
+ * #### Platform-specific
+ *
+ * - **iOS and other platforms:** Does nothing.
+ * - **Android:** Releases the requested permissions for a `content://` URI.
+ *
+ * @example
+ * ```typescript
+ * import { releasePersistableBookmark } from '@tauri-apps/plugin-fs'
+ *
+ * await releasePersistableBookmark('content://provider/document/1')
+ * ```
+ *
+ * @param path The path or URL whose permissions should be released.
+ * @param options Permissions to release on Android.
+ * @since 2.10.0
+ */
+async function releasePersistableBookmark(
+  path: string | URL,
+  options?: PersistableBookmarkOptions
+): Promise<void> {
+  if (
+    path instanceof URL
+    && path.protocol !== 'file:'
+    && path.protocol !== 'content:'
+  ) {
+    throw new TypeError('Must be a file or content URL.')
+  }
+
+  await invoke('plugin:fs|release_persistable_bookmark', {
+    path: path instanceof URL ? path.toString() : path,
+    options
+  })
+}
+
+/**
+ * Resolves bookmark data to its original path or URL.
+ *
+ * @example
+ * ```typescript
+ * import { getPathFromBookmark, takePersistableBookmark } from '@tauri-apps/plugin-fs'
+ *
+ * const bookmark = await takePersistableBookmark('file:///path/to/file.txt')
+ * const resolved = await getPathFromBookmark(bookmark)
+ * ```
+ *
+ * @param bookmark The data returned by {@linkcode takePersistableBookmark}.
+ * @since 2.10.0
+ */
+async function getPathFromBookmark(
+  bookmark: number[]
+): Promise<ReturnedBookmark> {
+  return await invoke('plugin:fs|get_path_from_bookmark', { bookmark })
+}
+
 export type {
   CreateOptions,
   OpenOptions,
@@ -1660,7 +1777,9 @@ export type {
   WatchEventKindCreate,
   WatchEventKindModify,
   WatchEventKindRemove,
-  UnwatchFn
+  UnwatchFn,
+  PersistableBookmarkOptions,
+  ReturnedBookmark
 }
 
 export {
@@ -1687,5 +1806,8 @@ export {
   watchImmediate,
   size,
   startAccessingSecurityScopedResource,
-  stopAccessingSecurityScopedResource
+  stopAccessingSecurityScopedResource,
+  takePersistableBookmark,
+  releasePersistableBookmark,
+  getPathFromBookmark
 }

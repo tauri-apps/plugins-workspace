@@ -26,6 +26,122 @@ pub fn init<R: Runtime, C: DeserializeOwned>(
 }
 
 impl<R: Runtime> Fs<R> {
+    /// Creates an iOS security-scoped bookmark for a file path or `file://` URL.
+    ///
+    /// The `read` and `write` arguments are ignored on iOS.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the path is not a file path or file URL, or the bookmark cannot be
+    /// created.
+    pub fn take_persistable_bookmark<P: Into<FilePath>>(
+        &self,
+        path: P,
+        _read: bool,
+        _write: bool,
+    ) -> std::io::Result<crate::BookmarkData> {
+        use std::ptr::NonNull;
+
+        use objc2_foundation::{NSString, NSURL, NSURLBookmarkCreationOptions};
+
+        let url = match path.into() {
+            FilePath::Url(url) if url.scheme() == "file" => url,
+            FilePath::Url(_) => {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    "persistable bookmarks require a file URL",
+                ));
+            }
+            FilePath::Path(path) => url::Url::from_file_path(path).map_err(|_| {
+                std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    "failed to convert path to a file URL",
+                )
+            })?,
+        };
+        let url_string = NSString::from_str(url.as_str());
+        let ns_url = NSURL::URLWithString(&url_string).ok_or_else(|| {
+            std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "failed to create NSURL from file URL",
+            )
+        })?;
+        let data = ns_url
+            .bookmarkDataWithOptions_includingResourceValuesForKeys_relativeToURL_error(
+                NSURLBookmarkCreationOptions::empty(),
+                None,
+                None,
+            )
+            .map_err(|error| {
+                std::io::Error::other(format!("failed to create bookmark data: {error:?}"))
+            })?;
+
+        let len = data.length();
+        let mut bookmark = vec![0; len];
+        if len > 0 {
+            let buffer = NonNull::new(bookmark.as_mut_ptr().cast())
+                .expect("a non-empty vector has a non-null buffer");
+            unsafe { data.getBytes_length(buffer, len) };
+        }
+        Ok(bookmark)
+    }
+
+    /// Resolves iOS security-scoped bookmark data to its file URL.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the bookmark data cannot be resolved.
+    pub fn get_path_from_bookmark(
+        &self,
+        bookmark: crate::BookmarkData,
+    ) -> std::io::Result<crate::ReturnedBookmark> {
+        use objc2::runtime::Bool;
+        use objc2_foundation::{NSData, NSURL, NSURLBookmarkResolutionOptions};
+
+        let bytes = if bookmark.is_empty() {
+            std::ptr::null()
+        } else {
+            bookmark.as_ptr().cast()
+        };
+        let bookmark_data = unsafe { NSData::dataWithBytes_length(bytes, bookmark.len()) };
+        let mut should_refresh = Bool::NO;
+        let url = unsafe {
+            NSURL::URLByResolvingBookmarkData_options_relativeToURL_bookmarkDataIsStale_error(
+                &bookmark_data,
+                NSURLBookmarkResolutionOptions::empty(),
+                None,
+                &mut should_refresh,
+            )
+        }
+        .map_err(|error| {
+            std::io::Error::other(format!("failed to resolve bookmark data: {error:?}"))
+        })?;
+        let absolute_string = url.absoluteString().ok_or_else(|| {
+            std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "resolved bookmark URL has no absolute string",
+            )
+        })?;
+        let url = url::Url::parse(&absolute_string.to_string())
+            .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
+        Ok(crate::ReturnedBookmark {
+            path: FilePath::Url(url),
+            should_refresh: should_refresh.as_bool(),
+        })
+    }
+
+    /// Releases persistable read and/or write permission for a URI.
+    ///
+    /// This is a no-op on iOS.
+    pub fn release_persistable_bookmark<P: Into<FilePath>>(
+        &self,
+        _path: P,
+        _read: bool,
+        _write: bool,
+    ) -> std::io::Result<()> {
+        Ok(())
+    }
+
     /// Open a file.
     ///
     /// # Platform-specific

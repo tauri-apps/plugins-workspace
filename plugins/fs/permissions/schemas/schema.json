@@ -1705,6 +1705,18 @@
           "markdownDescription": "Denies the ftruncate command without any pre-configured scope."
         },
         {
+          "description": "Enables the get_path_from_bookmark command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-path-from-bookmark",
+          "markdownDescription": "Enables the get_path_from_bookmark command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the get_path_from_bookmark command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-path-from-bookmark",
+          "markdownDescription": "Denies the get_path_from_bookmark command without any pre-configured scope."
+        },
+        {
           "description": "Enables the lstat command without any pre-configured scope.",
           "type": "string",
           "const": "allow-lstat",
@@ -1813,6 +1825,18 @@
           "markdownDescription": "Denies the read_text_file_lines_next command without any pre-configured scope."
         },
         {
+          "description": "Enables the release_persistable_bookmark command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-release-persistable-bookmark",
+          "markdownDescription": "Enables the release_persistable_bookmark command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the release_persistable_bookmark command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-release-persistable-bookmark",
+          "markdownDescription": "Denies the release_persistable_bookmark command without any pre-configured scope."
+        },
+        {
           "description": "Enables the remove command without any pre-configured scope.",
           "type": "string",
           "const": "allow-remove",
@@ -1895,6 +1919,18 @@
           "type": "string",
           "const": "deny-stop-accessing-security-scoped-resource",
           "markdownDescription": "Denies the stop_accessing_security_scoped_resource command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the take_persistable_bookmark command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-take-persistable-bookmark",
+          "markdownDescription": "Enables the take_persistable_bookmark command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the take_persistable_bookmark command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-take-persistable-bookmark",
+          "markdownDescription": "Denies the take_persistable_bookmark command without any pre-configured scope."
         },
         {
           "description": "Enables the truncate command without any pre-configured scope.",

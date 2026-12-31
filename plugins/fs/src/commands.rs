@@ -23,7 +23,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use crate::{Error, SafeFilePath, scope::Entry};
+use crate::{BookmarkData, Error, ReturnedBookmark, SafeFilePath, scope::Entry};
 
 #[derive(Debug, thiserror::Error)]
 pub enum CommandError {
@@ -1430,6 +1430,101 @@ pub fn stop_accessing_security_scoped_resource<R: Runtime>(
         let _ = path;
         Ok(())
     }
+}
+
+#[derive(Debug, Default, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TakeBookmarkOptions {
+    #[serde(default = "default_true")]
+    #[allow(dead_code)]
+    read: bool,
+    #[serde(default)]
+    #[allow(dead_code)]
+    write: bool,
+}
+fn default_true() -> bool {
+    true
+}
+
+#[tauri::command]
+pub fn take_persistable_bookmark<R: Runtime>(
+    webview: Webview<R>,
+    global_scope: GlobalScope<Entry>,
+    command_scope: CommandScope<Entry>,
+    path: SafeFilePath,
+    options: Option<TakeBookmarkOptions>,
+) -> CommandResult<BookmarkData> {
+    let options = options.unwrap_or_default();
+
+    let _resolved_path = match &path {
+        SafeFilePath::Path(_) => Some(resolve_path(
+            "take_persistable_bookmark",
+            &webview,
+            &global_scope,
+            &command_scope,
+            path.clone(),
+            None,
+        )?),
+        SafeFilePath::Url(url) if url.scheme() == "file" => Some(resolve_path(
+            "take_persistable_bookmark",
+            &webview,
+            &global_scope,
+            &command_scope,
+            path.clone(),
+            None,
+        )?),
+        SafeFilePath::Url(_) => None,
+    };
+
+    use crate::FsExt;
+    webview
+        .fs()
+        .take_persistable_bookmark(path, options.read, options.write)
+        .map_err(Into::into)
+}
+
+#[derive(Debug, Default, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReleaseBookmarkOptions {
+    #[serde(default = "default_true")]
+    #[allow(dead_code)]
+    read: bool,
+    #[serde(default)]
+    #[allow(dead_code)]
+    write: bool,
+}
+
+#[tauri::command]
+pub fn release_persistable_bookmark<R: Runtime>(
+    webview: Webview<R>,
+    path: SafeFilePath,
+    options: Option<ReleaseBookmarkOptions>,
+) -> CommandResult<()> {
+    use crate::FsExt;
+
+    let options = options.unwrap_or_default();
+    if let SafeFilePath::Url(url) = path
+        && url.scheme() == "content"
+        && (options.read || options.write)
+    {
+        webview
+            .fs()
+            .release_persistable_bookmark(url, options.read, options.write)?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn get_path_from_bookmark<R: Runtime>(
+    webview: Webview<R>,
+    bookmark: BookmarkData,
+) -> CommandResult<ReturnedBookmark> {
+    use crate::FsExt;
+
+    webview
+        .fs()
+        .get_path_from_bookmark(bookmark)
+        .map_err(Into::into)
 }
 
 fn get_dir_size(path: &PathBuf) -> CommandResult<u64> {

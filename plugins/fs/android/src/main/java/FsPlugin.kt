@@ -6,6 +6,7 @@ package com.plugin.fs
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Intent
 import android.content.res.AssetManager.ACCESS_BUFFER
 import android.net.Uri
 import android.os.ParcelFileDescriptor
@@ -33,8 +34,56 @@ class GetFileDescriptorArgs {
     lateinit var mode: String
 }
 
+@InvokeArg
+class PersistableUriPermissionArgs {
+    lateinit var uri: String
+    var read: Boolean = true
+    var write: Boolean = false
+}
+
 @TauriPlugin
 class FsPlugin(private val activity: Activity): Plugin(activity) {
+    @Command
+    fun takePersistableUriPermission(invoke: Invoke) {
+        updatePersistableUriPermission(invoke, take = true)
+    }
+
+    @Command
+    fun releasePersistableUriPermission(invoke: Invoke) {
+        updatePersistableUriPermission(invoke, take = false)
+    }
+
+    private fun updatePersistableUriPermission(invoke: Invoke, take: Boolean) {
+        try {
+            val args = invoke.parseArgs(PersistableUriPermissionArgs::class.java)
+            val uri = Uri.parse(args.uri)
+            if (uri.scheme != "content") {
+                invoke.reject("invalid persistable URI permission request")
+                return
+            }
+
+            var modeFlags = 0
+            if (args.read) {
+                modeFlags = modeFlags or Intent.FLAG_GRANT_READ_URI_PERMISSION
+            }
+            if (args.write) {
+                modeFlags = modeFlags or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            }
+
+            if (modeFlags != 0) {
+                if (take) {
+                    activity.contentResolver.takePersistableUriPermission(uri, modeFlags)
+                } else {
+                    activity.contentResolver.releasePersistableUriPermission(uri, modeFlags)
+                }
+            }
+            invoke.resolve()
+        } catch (ex: Exception) {
+            val action = if (take) "take" else "release"
+            invoke.reject(ex.message ?: "failed to $action persistable URI permission")
+        }
+    }
+
     @SuppressLint("Recycle")
     @Command
     fun getFileDescriptor(invoke: Invoke) {
