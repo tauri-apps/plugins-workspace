@@ -218,10 +218,13 @@ class NotificationPlugin: Plugin {
     let args = try invoke.parseArgs(CancelArgs.self)
 
     if let notifications = args.notifications {
+      let identifiers = notifications.map { String($0) }
+      notificationHandler.removeSavedNotifications(identifiers)
       UNUserNotificationCenter.current().removePendingNotificationRequests(
-        withIdentifiers: notifications.map { String($0) }
+        withIdentifiers: identifiers
       )
     } else {
+      notificationHandler.removeSavedNotifications()
       UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
     }
     invoke.resolve()
@@ -247,10 +250,13 @@ class NotificationPlugin: Plugin {
   @objc func removeActive(_ invoke: Invoke) {
     do {
       let args = try invoke.parseArgs(RemoveActiveArgs.self)
+      let identifiers = args.notifications.map { String($0.id) }
+      notificationHandler.removeSavedNotifications(identifiers)
       UNUserNotificationCenter.current().removeDeliveredNotifications(
-        withIdentifiers: args.notifications.map { String($0.id) })
+        withIdentifiers: identifiers)
       invoke.resolve()
     } catch {
+      notificationHandler.removeSavedNotifications()
       UNUserNotificationCenter.current().removeAllDeliveredNotifications()
       DispatchQueue.main.async(execute: {
         UIApplication.shared.applicationIconBadgeNumber = 0

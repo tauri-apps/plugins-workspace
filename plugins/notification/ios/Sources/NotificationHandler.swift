@@ -10,9 +10,46 @@ public class NotificationHandler: NSObject, NotificationHandlerProtocol {
   public weak var plugin: Plugin?
 
   private var notificationsMap = [String: Notification]()
+  private var notificationOrder = [String]()
+  private let notificationsLock = NSLock()
 
   internal func saveNotification(_ key: String, _ notification: Notification) {
+    notificationsLock.lock()
+    defer { notificationsLock.unlock() }
+    if notificationsMap[key] == nil {
+      notificationOrder.append(key)
+    }
     notificationsMap.updateValue(notification, forKey: key)
+    while notificationOrder.count > 256 {
+      notificationsMap.removeValue(forKey: notificationOrder.removeFirst())
+    }
+  }
+
+  internal var cachedNotificationCount: Int {
+    notificationsLock.lock()
+    defer { notificationsLock.unlock() }
+    return notificationsMap.count
+  }
+
+  internal func removeSavedNotifications(_ identifiers: [String]? = nil) {
+    notificationsLock.lock()
+    defer { notificationsLock.unlock() }
+    guard let identifiers = identifiers else {
+      notificationsMap.removeAll()
+      notificationOrder.removeAll()
+      return
+    }
+    let removed = Set(identifiers)
+    for id in removed {
+      notificationsMap.removeValue(forKey: id)
+    }
+    notificationOrder.removeAll { removed.contains($0) }
+  }
+
+  private func savedNotification(_ identifier: String) -> Notification? {
+    notificationsLock.lock()
+    defer { notificationsLock.unlock() }
+    return notificationsMap[identifier]
   }
 
   public func requestPermissions(with completion: ((Bool, Error?) -> Void)? = nil) {
@@ -33,7 +70,7 @@ public class NotificationHandler: NSObject, NotificationHandlerProtocol {
     let notificationData = toActiveNotification(notification.request)
     try? self.plugin?.trigger("notification", data: notificationData)
 
-    if let options = notificationsMap[notification.request.identifier] {
+    if let options = savedNotification(notification.request.identifier) {
       if options.silent ?? false {
         return UNNotificationPresentationOptions.init(rawValue: 0)
       }
@@ -76,14 +113,16 @@ public class NotificationHandler: NSObject, NotificationHandlerProtocol {
   }
 
   func toActiveNotification(_ request: UNNotificationRequest) -> ActiveNotification {
-    let notificationRequest = notificationsMap[request.identifier]!
+    // Delivered notifications survive a process restart; this in-memory map does not.
+    // Fall back to the OS request content when original metadata is unavailable.
+    let notificationRequest = savedNotification(request.identifier)
     return ActiveNotification(
       id: Int(request.identifier) ?? -1,
       title: request.content.title,
       body: request.content.body,
-      sound: notificationRequest.sound ?? "",
+      sound: notificationRequest?.sound ?? "",
       actionTypeId: request.content.categoryIdentifier,
-      attachments: notificationRequest.attachments
+      attachments: notificationRequest?.attachments
     )
   }
 
