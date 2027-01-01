@@ -79,7 +79,16 @@ impl Serialize for Error {
     where
         S: Serializer,
     {
-        serializer.serialize_str(self.to_string().as_ref())
+        // reqwest's own message leaves out the cause (connection refused, DNS, TLS, proxy), which
+        // is only reachable through the sources
+        let mut message = self.to_string();
+        let mut source = std::error::Error::source(self);
+        while let Some(error) = source {
+            message.push_str(": ");
+            message.push_str(&error.to_string());
+            source = error.source();
+        }
+        serializer.serialize_str(&message)
     }
 }
 
@@ -375,5 +384,15 @@ mod tests {
             url,
             mocked_endpoint: mock,
         }
+    }
+
+    #[test]
+    fn network_error_includes_its_sources() {
+        let error = reqwest::Proxy::all("http://[::1").unwrap_err();
+
+        assert_eq!(
+            serde_json::to_value(Error::Request(error)).unwrap(),
+            "builder error: builder error: invalid IPv6 address"
+        );
     }
 }
