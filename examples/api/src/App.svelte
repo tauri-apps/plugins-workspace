@@ -176,7 +176,7 @@
       component: Biometric,
       icon: 'i-ph-scan'
     },
-    isMobile && {
+    {
       label: 'Geolocation',
       component: Geolocation,
       icon: 'i-ph-map-pin'

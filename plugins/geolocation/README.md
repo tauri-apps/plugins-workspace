@@ -5,7 +5,7 @@ This plugin provides APIs for getting and tracking the device's current position
 | Platform | Supported |
 | -------- | --------- |
 | Linux    | x         |
-| Windows  | x         |
+| Windows  | ✓         |
 | macOS    | x         |
 | Android  | ✓         |
 | iOS      | ✓         |

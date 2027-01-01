@@ -21,6 +21,14 @@ pub enum Error {
         #[from]
         tauri::plugin::mobile::PluginInvokeError,
     ),
+    /// The Windows location API failed, for example because access is denied or the timeout expired.
+    #[cfg(windows)]
+    #[error(transparent)]
+    Windows(
+        #[cfg_attr(feature = "specta", specta(skip))]
+        #[from]
+        windows::core::Error,
+    ),
 }
 
 impl Serialize for Error {

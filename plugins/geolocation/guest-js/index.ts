@@ -124,7 +124,8 @@ export type PositionOptions = {
  *
  * #### Platform-specific
  *
- * - **Windows / Linux / macOS:** Not implemented. Resolves to a watcher id, but the callback is never called.
+ * - **Windows:** `timeout` and `maximumAge` are ignored.
+ * - **Linux / macOS:** Not implemented. Resolves to a watcher id, but the callback is never called.
  *
  * @example
  * ```typescript
@@ -170,7 +171,7 @@ export async function watchPosition(
  *
  * #### Platform-specific
  *
- * - **Windows / Linux / macOS:** Not implemented. Resolves to a placeholder {@link Position} with `timestamp`, `latitude`, `longitude` and `accuracy` set to `0` and the other coordinates set to `null`, without reading the real location.
+ * - **Linux / macOS:** Not implemented. Resolves to a placeholder {@link Position} with `timestamp`, `latitude`, `longitude` and `accuracy` set to `0` and the other coordinates set to `null`, without reading the real location.
  *
  * @example
  * ```typescript
@@ -213,7 +214,8 @@ export async function clearWatch(channelId: number): Promise<void> {
  *
  * #### Platform-specific
  *
- * - **Windows / Linux / macOS:** Not implemented. Always resolves to `'prompt'` for both permissions.
+ * - **Windows:** Both permissions have the same state. They are `'denied'` if location services are disabled, rather than rejecting.
+ * - **Linux / macOS:** Not implemented. Always resolves to `'prompt'` for both permissions.
  *
  * @example
  * ```typescript
@@ -233,7 +235,8 @@ export async function checkPermissions(): Promise<PermissionStatus> {
  *
  * #### Platform-specific
  *
- * - **Windows / Linux / macOS:** Not implemented. Doesn't prompt the user and always resolves to `'prompt'` for both permissions.
+ * - **Windows:** Both permissions have the same state, whichever are requested. They are `'denied'` if location services are disabled, rather than rejecting.
+ * - **Linux / macOS:** Not implemented. Doesn't prompt the user and always resolves to `'prompt'` for both permissions.
  *
  * @example
  * ```typescript

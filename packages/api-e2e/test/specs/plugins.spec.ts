@@ -65,6 +65,13 @@ const commonSurface: Surface<CommonPluginApi> = {
     'watchImmediate',
     'size'
   ],
+  geolocation: [
+    'watchPosition',
+    'getCurrentPosition',
+    'clearWatch',
+    'checkPermissions',
+    'requestPermissions'
+  ],
   http: ['fetch'],
   log: [
     'LogLevel',
@@ -145,13 +152,6 @@ const mobileSurface: Surface<MobilePluginApi> = {
     'checkPermissions',
     'requestPermissions',
     'openAppSettings'
-  ],
-  geolocation: [
-    'watchPosition',
-    'getCurrentPosition',
-    'clearWatch',
-    'checkPermissions',
-    'requestPermissions'
   ],
   // `ImpactFeedbackStyle` and `NotificationFeedbackType` are type aliases, so
   // they are not part of the runtime namespace.
