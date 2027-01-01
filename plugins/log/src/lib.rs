@@ -7,7 +7,7 @@
 //! ## Cargo features
 //!
 //! - **colored**: Enables `Builder::with_colors`, which uses `fern`'s `colored` feature for ANSI-colored outputs.
-//! - **tracing**: Emit both log and tracing for the JavaScript log commands.
+//! - **tracing**: Also emit the JavaScript log commands as `tracing` events when a subscriber is set, without duplicates through a `log` -> `tracing` bridge.
 
 #![doc(
     html_logo_url = "https://github.com/tauri-apps/tauri/raw/dev/app-icon.png",

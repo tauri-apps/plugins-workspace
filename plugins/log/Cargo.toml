@@ -53,6 +53,10 @@ objc2-foundation = { version = "0.3", default-features = false, features = [
   "NSString",
 ] }
 
+[dev-dependencies]
+# `log` makes tracing forward events to `log` when no subscriber is set, as in the duplicate this tests
+tracing = { workspace = true, features = ["log"] }
+
 [features]
 colored = ["fern/colored"]
 tracing = ["dep:tracing"]
