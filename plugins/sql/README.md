@@ -104,6 +104,38 @@ const result = await db.execute(
 )
 ```
 
+## Update Hook (SQLite)
+
+A SQLite database can report every row that is inserted, updated or deleted through the plugin. After `setupUpdateHook` was called, each change emits the `sqlite-update-hook` event:
+
+```javascript
+import Database from '@tauri-apps/plugin-sql'
+import { listen } from '@tauri-apps/api/event'
+
+const db = await Database.load('sqlite:test.db')
+
+const unlisten = await listen('sqlite-update-hook', (event) => {
+  // operation is 'INSERT', 'UPDATE' or 'DELETE'
+  const { operation, table, rowid } = event.payload
+  console.log(`${operation} on ${table}, row ${rowid}`)
+})
+await db.setupUpdateHook()
+
+// later, to stop the events
+await db.removeUpdateHook()
+unlisten()
+```
+
+Both commands need to be allowed in your capabilities, they are not part of the default permissions:
+
+```json
+{
+  "permissions": ["sql:allow-setup-update-hook", "sql:allow-remove-update-hook"]
+}
+```
+
+Installing or removing the hook reopens the database's connection pool. The event is shared by all databases and its payload does not tell them apart: `database` is SQLite's schema name, such as `main`.
+
 ## Migrations
 
 This plugin supports database migrations, allowing you to manage database schema evolution over time.

@@ -43,6 +43,27 @@ export interface LoadOptions {
 }
 
 /**
+ * The payload of the `sqlite-update-hook` event, which is emitted for every
+ * row that is inserted, updated or deleted in a SQLite database after
+ * {@link Database.setupUpdateHook} was called for it.
+ *
+ * @since 2.8.0
+ */
+export interface UpdateHookEvent {
+  /** The kind of change that was made to the row. */
+  operation: 'INSERT' | 'UPDATE' | 'DELETE' | 'UNKNOWN'
+  /**
+   * The name SQLite knows the changed database by: `main`, `temp` or the
+   * name of an attached database. This is not the connection string.
+   */
+  database: string
+  /** The name of the table the row belongs to. */
+  table: string
+  /** The rowid of the changed row. */
+  rowid: number
+}
+
+/**
  * **Database**
  *
  * The `Database` class serves as the primary interface for
@@ -238,5 +259,72 @@ export default class Database {
       db
     })
     return success
+  }
+
+  /**
+   * **setupUpdateHook**
+   *
+   * Installs a [SQLite update hook](https://sqlite.org/c3ref/update_hook.html)
+   * on the database. From then on, the `sqlite-update-hook` event is emitted
+   * with an {@link UpdateHookEvent} payload for every row that is inserted,
+   * updated or deleted through this plugin. Changes to `WITHOUT ROWID` tables
+   * are not reported.
+   *
+   * The event is the same for every database, so register the listener before
+   * calling this function. Installing the hook reopens the connection pool,
+   * which waits for running queries to finish. Loading the database again
+   * with {@link Database.load} removes the hook.
+   *
+   * Only SQLite databases are supported, the promise rejects for other databases.
+   *
+   * @example
+   * ```typescript
+   * import Database, { type UpdateHookEvent } from '@tauri-apps/plugin-sql'
+   * import { listen } from '@tauri-apps/api/event'
+   *
+   * const db = await Database.load('sqlite:test.db')
+   * const unlisten = await listen<UpdateHookEvent>('sqlite-update-hook', (event) => {
+   *   const { operation, table, rowid } = event.payload
+   *   console.log(`${operation} on ${table}, row ${rowid}`)
+   * })
+   * await db.setupUpdateHook()
+   * ```
+   *
+   * @returns A promise resolving once the hook is installed.
+   *
+   * @since 2.8.0
+   */
+  async setupUpdateHook(): Promise<void> {
+    await invoke('plugin:sql|setup_update_hook', {
+      db: this.path
+    })
+  }
+
+  /**
+   * **removeUpdateHook**
+   *
+   * Removes the update hook installed with {@link Database.setupUpdateHook},
+   * so changes to the database no longer emit the `sqlite-update-hook` event.
+   * Like installing the hook, this reopens the connection pool.
+   *
+   * Only SQLite databases are supported, the promise rejects for other databases.
+   *
+   * @example
+   * ```typescript
+   * import Database from '@tauri-apps/plugin-sql'
+   * const db = await Database.load('sqlite:test.db')
+   * await db.setupUpdateHook()
+   * // ...
+   * await db.removeUpdateHook()
+   * ```
+   *
+   * @returns A promise resolving once the hook is removed.
+   *
+   * @since 2.8.0
+   */
+  async removeUpdateHook(): Promise<void> {
+    await invoke('plugin:sql|remove_update_hook', {
+      db: this.path
+    })
   }
 }
