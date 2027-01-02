@@ -962,3 +962,39 @@ mod android {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // the payload `getPending` resolves with on iOS
+    #[test]
+    fn deserializes_pending_notifications_from_ios() {
+        let pending: Vec<PendingNotification> = serde_json::from_str(
+            r#"[
+                {"id":1,"title":"at","body":"b","schedule":{"at":{"date":"2030-01-02T03:04:05.123000000Z","repeating":true}}},
+                {"id":2,"title":"interval","body":"","schedule":{"interval":{"interval":{"weekday":2,"hour":9,"minute":0}}}},
+                {"id":3,"title":"every","body":"b","schedule":{"every":{"interval":"twoWeeks","count":2}}}
+            ]"#,
+        )
+        .unwrap();
+
+        assert!(matches!(
+            pending[0].schedule(),
+            Schedule::At { date, repeating: true, .. } if date.year() == 2030
+        ));
+        assert!(matches!(
+            pending[1].schedule(),
+            Schedule::Interval { interval, .. }
+                if interval.weekday == Some(2) && interval.hour == Some(9) && interval.day.is_none()
+        ));
+        assert!(matches!(
+            pending[2].schedule(),
+            Schedule::Every {
+                interval: ScheduleEvery::TwoWeeks,
+                count: 2,
+                ..
+            }
+        ));
+    }
+}

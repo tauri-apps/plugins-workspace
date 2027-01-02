@@ -87,11 +87,19 @@ public class NotificationHandler: NSObject, NotificationHandlerProtocol {
     )
   }
 
-  func toPendingNotification(_ request: UNNotificationRequest) -> PendingNotification {
+  /// Returns nil for requests without a schedule, which are about to be delivered.
+  func toPendingNotification(_ request: UNNotificationRequest) -> PendingNotification? {
+    // `notificationsMap` is lost when the app restarts, the user info is stored with the request
+    guard let savedSchedule = request.content.userInfo["__SCHEDULE__"] as? [String: Any],
+      let schedule = scheduleFromDictionary(savedSchedule)
+    else {
+      return nil
+    }
     return PendingNotification(
       id: Int(request.identifier) ?? -1,
       title: request.content.title,
-      body: request.content.body
+      body: request.content.body,
+      schedule: schedule
     )
   }
 }
@@ -100,6 +108,7 @@ struct PendingNotification: Encodable {
   let id: Int
   let title: String
   let body: String
+  let schedule: NotificationSchedule
 }
 
 struct ActiveNotification: Encodable {

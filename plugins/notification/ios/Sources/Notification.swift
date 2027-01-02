@@ -123,6 +123,34 @@ func scheduleIntervalToDictionary(_ interval: ScheduleInterval) -> [String: Any]
   return dict
 }
 
+/// The inverse of `scheduleToDictionary`.
+func scheduleFromDictionary(_ dict: [String: Any]) -> NotificationSchedule? {
+  switch dict["type"] as? String {
+  case "at":
+    guard let date = dict["date"] as? String else { return nil }
+    return .at(date: date, repeating: dict["repeating"] as? Bool ?? false)
+  case "interval":
+    guard let interval = dict["interval"] as? [String: Any] else { return nil }
+    return .interval(
+      interval: ScheduleInterval(
+        year: interval["year"] as? Int,
+        month: interval["month"] as? Int,
+        day: interval["day"] as? Int,
+        weekday: interval["weekday"] as? Int,
+        hour: interval["hour"] as? Int,
+        minute: interval["minute"] as? Int,
+        second: interval["second"] as? Int
+      ))
+  case "every":
+    guard let interval = (dict["interval"] as? String).flatMap(ScheduleEveryKind.init(rawValue:)),
+      let count = dict["count"] as? Int
+    else { return nil }
+    return .every(interval: interval, count: count)
+  default:
+    return nil
+  }
+}
+
 func makeAttachments(_ attachments: [NotificationAttachment]) throws -> [UNNotificationAttachment] {
   var createdAttachments = [UNNotificationAttachment]()
 
