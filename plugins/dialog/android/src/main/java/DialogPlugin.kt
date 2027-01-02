@@ -5,19 +5,19 @@
 package app.tauri.dialog
 
 import android.app.Activity
+import android.app.Dialog
 import android.content.Intent
-import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.webkit.MimeTypeMap
 import androidx.activity.result.ActivityResult
+import androidx.appcompat.app.AppCompatActivity
 import app.tauri.Logger
 import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
-import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -52,6 +52,8 @@ class SaveFileDialogOptions {
 @TauriPlugin
 class DialogPlugin(private val activity: Activity): Plugin(activity) {
   var filePickerOptions: FilePickerOptions? = null
+  // Accessed only on the UI thread; activity results do not cover message dialogs.
+  private val pendingMessages = HashMap<Activity, MutableMap<Invoke, Dialog>>()
 
   @Command
   fun showFilePicker(invoke: Invoke) {
@@ -90,14 +92,12 @@ class DialogPlugin(private val activity: Activity): Plugin(activity) {
   @ActivityCallback
   fun filePickerResult(invoke: Invoke, result: ActivityResult) {
     try {
-      when (result.resultCode) {
-        Activity.RESULT_OK -> {
-          val callResult = createPickFilesResult(result.data)
-          invoke.resolve(callResult)
-        }
-        Activity.RESULT_CANCELED -> invoke.reject("File picker cancelled")
-        else -> invoke.reject("Failed to pick files")
+      val files = when (result.resultCode) {
+        Activity.RESULT_OK -> pickedFiles(result.data)
+        Activity.RESULT_CANCELED -> null
+        else -> return invoke.reject("Failed to pick files")
       }
+      invoke.resolveObject(mapOf("files" to files))
     } catch (ex: java.lang.Exception) {
       val message = ex.message ?: "Failed to read file pick result"
       Logger.error(message)
@@ -105,24 +105,12 @@ class DialogPlugin(private val activity: Activity): Plugin(activity) {
     }
   }
 
-  private fun createPickFilesResult(data: Intent?): JSObject {
-    val callResult = JSObject()
-    if (data == null) {
-      callResult.put("files", null)
-      return callResult
+  private fun pickedFiles(data: Intent?): List<String>? {
+    val clipData = data?.clipData ?: return data?.data?.let { listOf(it.toString()) }
+    return List(clipData.itemCount) { index ->
+      val uri = requireNotNull(clipData.getItemAt(index).uri) { "Missing URI for selected file" }
+      uri.toString()
     }
-    val uris: MutableList<String?> = ArrayList()
-    if (data.clipData == null) {
-      val uri: Uri? = data.data
-      uris.add(uri?.toString())
-    } else {
-      for (i in 0 until data.clipData!!.itemCount) {
-        val uri: Uri = data.clipData!!.getItemAt(i).uri
-        uris.add(uri.toString())
-      }
-    }
-    callResult.put("files", JSArray.from(uris.toTypedArray()))
-    return callResult
   }
 
   private fun parseFiltersOption(filters: Array<Filter>): Array<String> {
@@ -141,24 +129,51 @@ class DialogPlugin(private val activity: Activity): Plugin(activity) {
     return mimeTypes.toTypedArray()
   }
 
+  // Removes the pending call and reports whether it was still open.
+  private fun untrackMessage(invoke: Invoke, origin: Activity): Boolean {
+    if (!invoke.isContextual) {
+      return true
+    }
+    val pending = pendingMessages[origin]
+    val open = pending?.remove(invoke) != null
+    if (pending != null && pending.isEmpty()) {
+      pendingMessages.remove(origin)
+    }
+    return open
+  }
+
+  override fun onDestroy(activity: AppCompatActivity) {
+    val pending = pendingMessages.remove(activity) ?: return
+    for ((invoke, dialog) in pending) {
+      dialog.dismiss()
+      invoke.reject(ORIGIN_UNAVAILABLE_MESSAGE, ORIGIN_UNAVAILABLE)
+    }
+  }
+
   @Command
   fun showMessageDialog(invoke: Invoke) {
     val args = invoke.parseArgs(MessageOptions::class.java)
 
-    if (activity.isFinishing) {
+    if (!invoke.isContextual && activity.isFinishing) {
       invoke.reject("App is finishing")
       return
     }
 
-    val handler = { value: String ->
-      val ret = JSObject()
-      ret.put("value", value)
-      invoke.resolve(ret)
-    }
-
     Handler(Looper.getMainLooper())
       .post {
-        val builder = MaterialAlertDialogBuilder(activity)
+        val presenter = presentingActivity(invoke) ?: run {
+          invoke.reject(ORIGIN_UNAVAILABLE_MESSAGE, ORIGIN_UNAVAILABLE)
+          return@post
+        }
+        val handler = { value: String ->
+          if (untrackMessage(invoke, presenter)) {
+            val ret = JSObject()
+            ret.put("value", value)
+            invoke.resolve(ret)
+          }
+        }
+
+        val builder = MaterialAlertDialogBuilder(presenter)
 
         if (args.title != null) {
           builder.setTitle(args.title)
@@ -191,7 +206,10 @@ class DialogPlugin(private val activity: Activity): Plugin(activity) {
           }
         }
 
-        builder.show()
+        val dialog = builder.show()
+        if (invoke.isContextual) {
+          pendingMessages.getOrPut(presenter) { mutableMapOf() }[invoke] = dialog
+        }
       }
   }
 
@@ -222,21 +240,12 @@ class DialogPlugin(private val activity: Activity): Plugin(activity) {
   @ActivityCallback
   fun saveFileDialogResult(invoke: Invoke, result: ActivityResult) {
     try {
-      when (result.resultCode) {
-        Activity.RESULT_OK -> {
-          val callResult = JSObject()
-          val intent: Intent? = result.data
-          if (intent != null) {
-            val uri = intent.data
-            if (uri != null) {
-              callResult.put("file", uri.toString())
-            }
-          }
-          invoke.resolve(callResult)
-        }
-        Activity.RESULT_CANCELED -> invoke.reject("File picker cancelled")
-        else -> invoke.reject("Failed to pick files")
+      val file = when (result.resultCode) {
+        Activity.RESULT_OK -> result.data?.data?.toString()
+        Activity.RESULT_CANCELED -> null
+        else -> return invoke.reject("Failed to pick save file")
       }
+      invoke.resolveObject(mapOf("file" to file))
     } catch (ex: java.lang.Exception) {
       val message = ex.message ?: "Failed to read file pick result"
       Logger.error(message)
@@ -244,3 +253,6 @@ class DialogPlugin(private val activity: Activity): Plugin(activity) {
     }
   }
 }
+
+private const val ORIGIN_UNAVAILABLE = "ORIGIN_UNAVAILABLE"
+private const val ORIGIN_UNAVAILABLE_MESSAGE = "the activity that originated the call is no longer available"
