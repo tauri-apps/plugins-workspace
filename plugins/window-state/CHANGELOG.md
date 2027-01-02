@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.6.0]
+
+- [`50ebde6e`](https://github.com/tauri-apps/plugins-workspace/commit/50ebde6e508444cb3954e7a4e5f90ff448c99f7c) ([#3825](https://github.com/tauri-apps/plugins-workspace/pull/3825) by [@Legend-Master](https://github.com/tauri-apps/plugins-workspace/../../Legend-Master)) Update MSRV to 1.94.
+- [`50ebde6e`](https://github.com/tauri-apps/plugins-workspace/commit/50ebde6e508444cb3954e7a4e5f90ff448c99f7c) ([#3825](https://github.com/tauri-apps/plugins-workspace/pull/3825) by [@Legend-Master](https://github.com/tauri-apps/plugins-workspace/../../Legend-Master)) Update dependency `tauri` to 2.13.
+
 ## [2.5.1]
 
 - [`11211c30`](https://github.com/tauri-apps/plugins-workspace/commit/11211c30e71796cd737280303244552bb7f70797) ([#3416](https://github.com/tauri-apps/plugins-workspace/pull/3416) by [@gkucmierz](https://github.com/tauri-apps/plugins-workspace/../../gkucmierz)) Fixed windows using `titleBarStyle: Overlay` on macOS growing by the title bar height every time their size was restored. Also fixed a maximized window being restored off-screen when the position it had before being maximized is on a monitor that is no longer connected.

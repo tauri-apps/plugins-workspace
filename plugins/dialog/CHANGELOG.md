@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.9.1]
+
+- [`8e51118e`](https://github.com/tauri-apps/plugins-workspace/commit/8e51118ed048149ff52cc6552b98e03484b2cf12) ([#3901](https://github.com/tauri-apps/plugins-workspace/pull/3901) by [@Legend-Master](https://github.com/tauri-apps/plugins-workspace/../../Legend-Master)) Removed some unused Android dependencies. No app changes are required.
+
+### Dependencies
+
+- Upgraded to `fs-js@2.9.0`
+
 ## [2.9.0]
 
 - [`a8370474`](https://github.com/tauri-apps/plugins-workspace/commit/a83704743caaae92ec537d8f2ef667a518b137be) ([#3815](https://github.com/tauri-apps/plugins-workspace/pull/3815) by [@lucasfernog](https://github.com/tauri-apps/plugins-workspace/../../lucasfernog)) Update MSRV to 1.94.
