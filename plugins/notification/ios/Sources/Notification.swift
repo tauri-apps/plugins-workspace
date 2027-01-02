@@ -178,7 +178,9 @@ func handleScheduledNotification(_ schedule: NotificationSchedule) throws
   case .at(let date, let repeating):
     let dateFormatter = DateFormatter()
     dateFormatter.locale = Locale(identifier: "en_US_POSIX")
-    dateFormatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'"
+    // `XXXXX` parses the UTC offset (`Z` or `+01:00`). A quoted `'Z'` would be matched as
+    // plain text, leaving the date to be read in the device's time zone.
+    dateFormatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX"
 
     if let at = dateFormatter.date(from: date) {
       let dateInfo = Calendar.current.dateComponents(in: TimeZone.current, from: at)
