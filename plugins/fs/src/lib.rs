@@ -20,7 +20,7 @@ use std::io::Read;
 #[cfg(target_os = "ios")]
 use std::sync::Mutex;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tauri::{
     AppHandle, DragDropEvent, Manager, RunEvent, Runtime, WindowEvent,
     ipc::ScopeObject,
@@ -55,6 +55,34 @@ pub use error::Error;
 
 pub use file_path::FilePath;
 pub use file_path::SafeFilePath;
+
+/// Opaque platform-specific data returned by the `take_persistable_bookmark` command.
+pub type BookmarkData = Vec<u8>;
+
+/// The path resolved from bookmark data and whether the bookmark needs refreshing.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReturnedBookmark {
+    /// The resolved file path or URL.
+    pub path: FilePath,
+    /// Whether the bookmark data is stale and should be replaced.
+    pub should_refresh: bool,
+}
+
+#[cfg(not(target_os = "ios"))]
+pub(crate) fn encode_bookmark_path(path: &FilePath) -> BookmarkData {
+    path.to_string().into_bytes()
+}
+
+#[cfg(not(target_os = "ios"))]
+pub(crate) fn decode_bookmark_path(bookmark: &BookmarkData) -> std::io::Result<FilePath> {
+    let path = std::str::from_utf8(bookmark)
+        .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
+    let path = path
+        .parse::<SafeFilePath>()
+        .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error.to_string()))?;
+    Ok(path.into())
+}
 
 type Result<T> = std::result::Result<T, Error>;
 
@@ -584,6 +612,9 @@ pub fn init<R: Runtime>() -> TauriPlugin<R, Option<config::Config>> {
             commands::size,
             commands::start_accessing_security_scoped_resource,
             commands::stop_accessing_security_scoped_resource,
+            commands::take_persistable_bookmark,
+            commands::release_persistable_bookmark,
+            commands::get_path_from_bookmark,
             #[cfg(feature = "watch")]
             watcher::watch,
         ])
@@ -655,6 +686,18 @@ pub fn init<R: Runtime>() -> TauriPlugin<R, Option<config::Config>> {
 #[cfg(test)]
 mod tests {
     use super::OpenOptions;
+
+    #[cfg(not(target_os = "ios"))]
+    #[test]
+    fn bookmark_path_decodes_and_rejects_unsafe_paths() {
+        use super::{FilePath, decode_bookmark_path, encode_bookmark_path};
+        use std::str::FromStr;
+
+        let path = FilePath::from_str("file:///tmp/file.txt").unwrap();
+        let decoded_bookmark = decode_bookmark_path(&encode_bookmark_path(&path)).unwrap();
+        assert_eq!(decoded_bookmark.to_string(), path.to_string());
+        assert!(decode_bookmark_path(&b"../outside.txt".to_vec()).is_err());
+    }
 
     #[test]
     fn android_modes_are_valid() {

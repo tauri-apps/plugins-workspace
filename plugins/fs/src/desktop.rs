@@ -27,6 +27,41 @@ fn path_or_err<P: Into<FilePath>>(p: P) -> std::io::Result<PathBuf> {
 }
 
 impl<R: Runtime> Fs<R> {
+    /// Creates bookmark data for a path or URL by encoding it.
+    ///
+    /// The `read` and `write` arguments are ignored on desktop.
+    pub fn take_persistable_bookmark<P: Into<FilePath>>(
+        &self,
+        path: P,
+        _read: bool,
+        _write: bool,
+    ) -> std::io::Result<crate::BookmarkData> {
+        Ok(crate::encode_bookmark_path(&path.into()))
+    }
+
+    /// Resolves bookmark data to its file path or URL.
+    pub fn get_path_from_bookmark(
+        &self,
+        bookmark: crate::BookmarkData,
+    ) -> std::io::Result<crate::ReturnedBookmark> {
+        Ok(crate::ReturnedBookmark {
+            path: crate::decode_bookmark_path(&bookmark)?,
+            should_refresh: false,
+        })
+    }
+
+    /// Releases persistable read and/or write permission for a URI.
+    ///
+    /// This is a no-op on desktop.
+    pub fn release_persistable_bookmark<P: Into<FilePath>>(
+        &self,
+        _path: P,
+        _read: bool,
+        _write: bool,
+    ) -> std::io::Result<()> {
+        Ok(())
+    }
+
     /// Open a file.
     ///
     /// # Platform-specific
