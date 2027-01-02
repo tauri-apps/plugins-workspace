@@ -191,7 +191,10 @@ impl<R: Runtime> Notification<R> {
 
     /// Cancel all pending notifications.
     pub fn cancel_all(&self) -> crate::Result<()> {
-        self.0.run_mobile_plugin("cancel", ()).map_err(Into::into)
+        // iOS fails to parse null arguments, so send an empty object instead of `()`.
+        self.0
+            .run_mobile_plugin("cancel", HashMap::<&str, Vec<i32>>::new())
+            .map_err(Into::into)
     }
 
     /// Creates a notification channel, which notifications can target
