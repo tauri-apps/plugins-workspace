@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-License-Identifier: MIT
 
+use std::path::PathBuf;
+
 use tauri::{AppHandle, Manager, ResourceId, Runtime, State, Webview, command, image::JsImage};
 
 use crate::{Clipboard, Result};
@@ -59,6 +61,14 @@ pub(crate) async fn read_image<R: Runtime>(
     let mut resources_table = webview.resources_table();
     let rid = resources_table.add(image);
     Ok(rid)
+}
+
+#[command]
+pub(crate) async fn read_files<R: Runtime>(
+    _app: AppHandle<R>,
+    clipboard: State<'_, Clipboard<R>>,
+) -> Result<Vec<PathBuf>> {
+    clipboard.read_files()
 }
 
 #[command]

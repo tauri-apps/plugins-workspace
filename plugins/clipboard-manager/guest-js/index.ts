@@ -87,6 +87,9 @@ async function writeImage(
 /**
  * Gets the clipboard content as Uint8Array image.
  *
+ * This reads image data, such as an image copied from a browser. If the user copied an image file
+ * in a file manager, use {@linkcode readFiles} to get its path instead.
+ *
  * #### Platform-specific
  *
  * - **Android / iOS:** Not supported.
@@ -106,6 +109,30 @@ async function readImage(): Promise<Image> {
   return await invoke<number>('plugin:clipboard-manager|read_image').then(
     (rid) => new Image(rid)
   )
+}
+
+/**
+ * Gets the paths of the files copied to the clipboard, for example from a file manager.
+ *
+ * The promise is rejected if the clipboard does not contain files.
+ *
+ * This only returns the paths. To read the files with the `fs` plugin,
+ * they must be allowed by its scope.
+ *
+ * #### Platform-specific
+ *
+ * - **Android / iOS:** Not supported.
+ *
+ * @example
+ * ```typescript
+ * import { readFiles } from '@tauri-apps/plugin-clipboard-manager';
+ * const paths = await readFiles();
+ * ```
+ * @returns A promise resolving to the absolute paths of the copied files and directories.
+ * @since 2.6.0
+ */
+async function readFiles(): Promise<string[]> {
+  return await invoke('plugin:clipboard-manager|read_files')
 }
 
 /**
@@ -186,5 +213,6 @@ export {
   clear,
   readImage,
   writeImage,
+  readFiles,
   writeSecret
 }

@@ -11,8 +11,8 @@ import {
   isMobile
 } from '../helpers/index.js'
 
-// The mobile implementation only carries plain text: `write_html`, `write_image`
-// and `read_image` answer "Unsupported on this platform" there.
+// The mobile implementation only carries plain text: `write_html`, `write_image`,
+// `read_image` and `read_files` answer "Unsupported on this platform" there.
 describePlugin('clipboard-manager', () => {
   it('writeText and readText round-trip', async () => {
     const text = 'clipboard text from e2e — ✓'
@@ -145,6 +145,18 @@ describePlugin('clipboard-manager', () => {
     const message = await tauriError(async (api) => {
       await api.clipboardManager.writeText('not an image')
       await api.clipboardManager.readImage()
+    })
+    expect(message).toMatch(
+      isMobile
+        ? /Unsupported on this platform/
+        : /not available in the requested format/
+    )
+  })
+
+  it('readFiles rejects when the clipboard holds text', async () => {
+    const message = await tauriError(async (api) => {
+      await api.clipboardManager.writeText('not a file')
+      await api.clipboardManager.readFiles()
     })
     expect(message).toMatch(
       isMobile

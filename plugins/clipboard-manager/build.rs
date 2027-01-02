@@ -7,6 +7,7 @@ const COMMANDS: &[&str] = &[
     "read_text",
     "write_image",
     "read_image",
+    "read_files",
     "write_html",
     "clear",
     "write_secret",

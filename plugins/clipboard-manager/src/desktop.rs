@@ -6,7 +6,7 @@ use arboard::ImageData;
 use serde::de::DeserializeOwned;
 use tauri::{AppHandle, Runtime, image::Image, plugin::PluginApi};
 
-use std::{borrow::Cow, sync::Mutex};
+use std::{borrow::Cow, path::PathBuf, sync::Mutex};
 
 pub fn init<R: Runtime, C: DeserializeOwned>(
     app: &AppHandle<R>,
@@ -102,6 +102,25 @@ impl<R: Runtime> Clipboard<R> {
             image.width as u32,
             image.height as u32,
         ))
+    }
+
+    /// Reads the paths of the files copied to the system clipboard, for example from a file manager.
+    ///
+    /// Warning: This method should not be used on the main thread! Otherwise the underlying libraries may deadlock on Linux, freezing the whole app, when trying to copy data copied from this app, for example if the user copies text from the WebView.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`crate::Error::Clipboard`] if the clipboard could not be initialized, does not
+    /// contain files, or the underlying [`arboard`] operation fails.
+    pub fn read_files(&self) -> crate::Result<Vec<PathBuf>> {
+        self.with_clipboard(|c| {
+            let files = c.get().file_list()?;
+            // On Linux, a URI list without any files (only web links) gives an empty list.
+            if files.is_empty() {
+                return Err(arboard::Error::ContentNotAvailable);
+            }
+            Ok(files)
+        })
     }
 
     pub(crate) fn cleanup(&self) {
