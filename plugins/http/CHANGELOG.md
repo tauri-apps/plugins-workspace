@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.10.1]
+
+### Dependencies
+
+- Upgraded to `fs-js@2.9.0`
+
 ## [2.10.0]
 
 - [`068bc7cc`](https://github.com/tauri-apps/plugins-workspace/commit/068bc7cc8ca9df26fb2feffd1cb3f6a89be5b851) ([#3786](https://github.com/tauri-apps/plugins-workspace/pull/3786) by [@amrbashir](https://github.com/tauri-apps/plugins-workspace/../../amrbashir)) Fix request cancellation, including signals supplied through `Request` objects, abort-listener cleanup, and concurrent response-body reads. `fetch_cancel` and `fetch_cancel_body` now only close the plugin's own requests and responses, instead of any resource id they are given.
